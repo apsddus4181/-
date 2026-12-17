@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HAN SEUNGYEON PHOTOGRAPHY</title>
+    <meta
+      name="description"
+      content="Classical Romance &amp; Fine Art — Personal Photography Portfolio of Han Seungyeon."
+    />
+    <meta property="og:title" content="HAN SEUNGYEON PHOTOGRAPHY" />
+    <meta
+      property="og:description"
+      content="Classical Romance &amp; Fine Art — Personal Photography Portfolio of Han Seungyeon."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Google Fonts: Cormorant Garamond, Montserrat, Noto Serif KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=Montserrat:wght@300;400;500&family=Noto+Serif+KR:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Fixed Classical Header -->
+    <header class="site-header" id="site-header">
+      <div class="header-inner">
+        <a href="#/home" class="brand-lockup" aria-label="Han Seungyeon Photography Home">
+          <span class="brand-name">HAN SEUNGYEON</span>
+          <span class="brand-sub">PHOTOGRAPHY</span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary Navigation">
+          <a href="#/home" class="nav-link" data-route="home">HOME</a>
+          <a href="#/works" class="nav-link" data-route="works">WORKS</a>
+          <a href="#/about" class="nav-link" data-route="about">ABOUT</a>
+          <a href="#/film" class="nav-link" data-route="film">FILM</a>
+          <a href="#/contact" class="nav-link" data-route="contact">CONTACT</a>
+        </nav>
+
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          id="mobile-menu-toggle"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="mobile-nav-drawer"
+        >
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Navigation Overlay -->
+    <div
+      class="mobile-nav-overlay"
+      id="mobile-nav-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mobile Navigation"
+      hidden
+    >
+      <div class="mobile-nav-header">
+        <a href="#/home" class="brand-lockup" data-mobile-close>
+          <span class="brand-name">HAN SEUNGYEON</span>
+          <span class="brand-sub">PHOTOGRAPHY</span>
+        </a>
+        <button
+          type="button"
+          class="mobile-menu-close"
+          id="mobile-menu-close"
+          aria-label="Close navigation menu"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <nav class="mobile-nav-links" aria-label="Mobile Primary Navigation">
+        <a href="#/home" class="mobile-nav-link" data-route="home">HOME</a>
+        <a href="#/works" class="mobile-nav-link" data-route="works">WORKS</a>
+        <a href="#/about" class="mobile-nav-link" data-route="about">ABOUT</a>
+        <a href="#/film" class="mobile-nav-link" data-route="film">FILM</a>
+        <a href="#/contact" class="mobile-nav-link" data-route="contact">CONTACT</a>
+      </nav>
+      <p class="mobile-nav-caption">Classical Romance &amp; Fine Art</p>
+    </div>
+
+    <!-- Main Dynamic View Root -->
+    <main id="main-content" class="page-root" tabindex="-1"></main>
+
+    <!-- Classical Editorial Footer -->
+    <footer class="site-footer" id="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="brand-name">HAN SEUNGYEON</span>
+          <span class="brand-sub">PHOTOGRAPHY</span>
+        </div>
+        <p class="footer-copy" id="footer-copy">
+          © HAN SEUNGYEON PHOTOGRAPHY. All Rights Reserved.
+        </p>
+        <button type="button" class="back-to-top-btn" id="back-to-top-btn">
+          BACK TO TOP <span aria-hidden="true">↑</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Fullscreen Lightbox Viewer -->
+    <div
+      class="lightbox"
+      id="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Image Viewer"
+      hidden
+    >
+      <div class="lightbox-topbar">
+        <span class="lightbox-counter" id="lightbox-counter">01 / 01</span>
+        <button
+          type="button"
+          class="lightbox-close"
+          id="lightbox-close"
+          aria-label="Close viewer"
+        >
+          CLOSE <span aria-hidden="true">×</span>
+        </button>
+      </div>
+
+      <div class="lightbox-stage" id="lightbox-stage">
+        <button
+          type="button"
+          class="lightbox-nav lightbox-prev"
+          id="lightbox-prev"
+          aria-label="Previous image"
+        >
+          <span aria-hidden="true">←</span>
+        </button>
+
+        <figure class="lightbox-figure" id="lightbox-figure">
+          <div class="lightbox-media-wrap" id="lightbox-media-wrap"></div>
+          <figcaption class="lightbox-caption" id="lightbox-caption"></figcaption>
+        </figure>
+
+        <button
+          type="button"
+          class="lightbox-nav lightbox-next"
+          id="lightbox-next"
+          aria-label="Next image"
+        >
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <div class="lightbox-mobile-controls">
+        <button type="button" class="lightbox-mobile-btn" id="lightbox-mobile-prev">
+          ← PREV
+        </button>
+        <button type="button" class="lightbox-mobile-btn" id="lightbox-mobile-next">
+          NEXT →
+        </button>
+      </div>
+    </div>
+
+    <script src="./data.js" defer></script>
+    <script src="./script.js" defer></script>
+  </body>
+</html>
