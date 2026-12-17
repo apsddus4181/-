@@ -1,20 +1,44 @@
 /**
  * HAN SEUNGYEON PHOTOGRAPHY — Vanilla JavaScript Application
- * Hash Routing · Zigzag Editorial Gallery · Project Detail · Fullscreen Lightbox · Film Controls
+ * Hash Routing · Zigzag Editorial Gallery · Project Detail · Lightbox · Film Controls · Admin Manager
  */
 
 (function () {
   'use strict';
 
-  var config = window.PORTFOLIO_CONFIG || {};
-  var projects = Array.isArray(window.PORTFOLIO_PROJECTS) ? window.PORTFOLIO_PROJECTS : [];
+  var ADMIN_PASSCODE = '0731';
+  var STORAGE_KEY = 'han_portfolio_overrides_v1';
+  var SESSION_KEY = 'han_admin_session_v1';
+  var IDB_NAME = 'han_portfolio_media_db';
+  var IDB_STORE = 'files';
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  var defaultConfig = deepClone(window.PORTFOLIO_CONFIG || {});
+  var defaultProjects = deepClone(
+    Array.isArray(window.PORTFOLIO_PROJECTS) ? window.PORTFOLIO_PROJECTS : []
+  );
+
+  var config = deepClone(defaultConfig);
+  var projects = deepClone(defaultProjects);
 
   var mainEl = document.getElementById('main-content');
   var footerCopyEl = document.getElementById('footer-copy');
   var backToTopBtn = document.getElementById('back-to-top-btn');
+  var openAdminModalBtn = document.getElementById('open-admin-modal-btn');
   var mobileToggleBtn = document.getElementById('mobile-menu-toggle');
   var mobileCloseBtn = document.getElementById('mobile-menu-close');
   var mobileDrawer = document.getElementById('mobile-nav-drawer');
+
+  // Admin modal elements
+  var adminModalEl = document.getElementById('admin-auth-modal');
+  var adminModalCloseBtn = document.getElementById('admin-modal-close');
+  var adminModalCancelBtn = document.getElementById('admin-modal-cancel');
+  var adminModalForm = document.getElementById('admin-modal-form');
+  var adminModalPassInput = document.getElementById('admin-modal-passcode');
+  var adminModalErrorEl = document.getElementById('admin-modal-error');
 
   // Lightbox elements
   var lightboxEl = document.getElementById('lightbox');
@@ -33,11 +57,227 @@
     lightboxSlides: [],
     lightboxIndex: 0,
     lastFocusedBeforeLightbox: null,
+    lastFocusedBeforeModal: null,
     revealObserver: null,
+    mediaCache: {}, // key -> objectURL
+    adminTab: 'media', // 'media' | 'works' | 'profile'
+    adminSelectedProjectId: projects.length ? projects[0].id : '',
+    adminStatusMsg: '',
+    confirmReset: false,
+    confirmDeleteProjectId: '',
   };
 
   /* ------------------------------------------------------------------------
-     Utilities
+     IndexedDB Media Storage & Local Persistence
+  ------------------------------------------------------------------------ */
+
+  function openMediaDB() {
+    return new Promise(function (resolve, reject) {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      var req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function (e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = function () {
+        resolve(req.result);
+      };
+      req.onerror = function () {
+        reject(req.error || new Error('Failed to open media DB'));
+      };
+    });
+  }
+
+  function saveMediaBlob(key, fileOrBlob) {
+    return openMediaDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(fileOrBlob, key);
+        tx.oncomplete = function () {
+          if (state.mediaCache[key]) {
+            URL.revokeObjectURL(state.mediaCache[key]);
+          }
+          state.mediaCache[key] = URL.createObjectURL(fileOrBlob);
+          resolve('idb://' + key);
+        };
+        tx.onerror = function () {
+          reject(tx.error || new Error('Failed to store media'));
+        };
+      });
+    });
+  }
+
+  function deleteMediaBlob(key) {
+    if (!key) return Promise.resolve();
+    if (state.mediaCache[key]) {
+      URL.revokeObjectURL(state.mediaCache[key]);
+      delete state.mediaCache[key];
+    }
+    return openMediaDB()
+      .then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(key);
+          tx.oncomplete = function () {
+            resolve();
+          };
+          tx.onerror = function () {
+            resolve();
+          };
+        });
+      })
+      .catch(function () {
+        return Promise.resolve();
+      });
+  }
+
+  function clearAllMediaBlobs() {
+    Object.keys(state.mediaCache).forEach(function (k) {
+      URL.revokeObjectURL(state.mediaCache[k]);
+    });
+    state.mediaCache = {};
+    return openMediaDB()
+      .then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = function () {
+            resolve();
+          };
+          tx.onerror = function () {
+            resolve();
+          };
+        });
+      })
+      .catch(function () {
+        return Promise.resolve();
+      });
+  }
+
+  function loadAllMediaBlobs() {
+    return openMediaDB()
+      .then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var store = tx.objectStore(IDB_STORE);
+          var cursorReq = store.openCursor();
+          cursorReq.onsuccess = function (e) {
+            var cursor = e.target.result;
+            if (cursor) {
+              var key = String(cursor.key);
+              if (cursor.value instanceof Blob) {
+                state.mediaCache[key] = URL.createObjectURL(cursor.value);
+              }
+              cursor.continue();
+            } else {
+              resolve();
+            }
+          };
+          cursorReq.onerror = function () {
+            resolve();
+          };
+        });
+      })
+      .catch(function () {
+        return Promise.resolve();
+      });
+  }
+
+  function getMediaBlob(key) {
+    return openMediaDB()
+      .then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = function () {
+            resolve(req.result || null);
+          };
+          req.onerror = function () {
+            resolve(null);
+          };
+        });
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(reader.result);
+      };
+      reader.onerror = function () {
+        reject(new Error('Failed to read blob'));
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function loadOverrides() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.config) {
+        config = deepMerge(deepClone(defaultConfig), parsed.config);
+      }
+      if (parsed && Array.isArray(parsed.projects)) {
+        projects = parsed.projects;
+      }
+      if (
+        projects.length &&
+        !projects.some(function (p) {
+          return p.id === state.adminSelectedProjectId;
+        })
+      ) {
+        state.adminSelectedProjectId = projects[0].id;
+      }
+    } catch (_err) {
+      // Ignore corrupt local storage gracefully
+    }
+  }
+
+  function saveOverrides() {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          config: config,
+          projects: projects,
+        })
+      );
+    } catch (_err) {
+      // Ignore storage quota issues
+    }
+  }
+
+  function deepMerge(target, source) {
+    if (!source || typeof source !== 'object') return target;
+    Object.keys(source).forEach(function (key) {
+      var val = source[key];
+      if (Array.isArray(val)) {
+        target[key] = deepClone(val);
+      } else if (val && typeof val === 'object') {
+        if (!target[key] || typeof target[key] !== 'object') {
+          target[key] = {};
+        }
+        deepMerge(target[key], val);
+      } else if (val !== undefined) {
+        target[key] = val;
+      }
+    });
+    return target;
+  }
+
+  /* ------------------------------------------------------------------------
+     Utilities & Sanitization
   ------------------------------------------------------------------------ */
 
   function escapeHtml(str) {
@@ -48,6 +288,39 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeHref(url) {
+    if (!url || typeof url !== 'string') return '';
+    var trimmed = url.trim();
+    if (!trimmed) return '';
+    var lower = trimmed.toLowerCase();
+    if (
+      lower.indexOf('javascript:') === 0 ||
+      lower.indexOf('vbscript:') === 0 ||
+      (lower.indexOf('data:') === 0 &&
+        lower.indexOf('data:image/') !== 0 &&
+        lower.indexOf('data:video/') !== 0 &&
+        lower.indexOf('data:application/pdf') !== 0)
+    ) {
+      return '';
+    }
+    return trimmed;
+  }
+
+  function resolveMediaSrc(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    var trimmed = raw.trim();
+    if (!trimmed) return '';
+    if (trimmed.indexOf('idb://') === 0) {
+      var key = trimmed.slice(6);
+      return state.mediaCache[key] || '';
+    }
+    return sanitizeHref(trimmed);
+  }
+
+  function isIdbRef(raw) {
+    return typeof raw === 'string' && raw.indexOf('idb://') === 0;
   }
 
   function formatTime(seconds) {
@@ -79,6 +352,26 @@
     });
   }
 
+  function isAdminAuthenticated() {
+    try {
+      return window.sessionStorage.getItem(SESSION_KEY) === 'authenticated';
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function setAdminAuthenticated(authed) {
+    try {
+      if (authed) {
+        window.sessionStorage.setItem(SESSION_KEY, 'authenticated');
+      } else {
+        window.sessionStorage.removeItem(SESSION_KEY);
+      }
+    } catch (_err) {
+      // Ignore sessionStorage error
+    }
+  }
+
   /* ------------------------------------------------------------------------
      Routing
   ------------------------------------------------------------------------ */
@@ -106,6 +399,9 @@
     if (parts[0] === 'contact') {
       return { name: 'contact' };
     }
+    if (parts[0] === 'admin') {
+      return { name: 'admin' };
+    }
     return { name: 'home' };
   }
 
@@ -125,14 +421,15 @@
   }
 
   /* ------------------------------------------------------------------------
-     Section Renderers
+     Public Section Renderers
   ------------------------------------------------------------------------ */
 
   function renderHeroSection() {
     var hero = config.hero || {};
-    var mediaHtml = hero.image
+    var heroSrc = resolveMediaSrc(hero.image);
+    var mediaHtml = heroSrc
       ? '<img src="' +
-        escapeHtml(hero.image) +
+        escapeHtml(heroSrc) +
         '" alt="' +
         escapeHtml(hero.imageAlt || 'Featured Portrait') +
         '" loading="eager" />'
@@ -189,10 +486,11 @@
           'work-image-link' +
           (project.coverOrientation === 'landscape' ? ' work-image-link--landscape' : '');
         var projectUrl = '#/works/' + encodeURIComponent(project.id);
+        var coverSrc = resolveMediaSrc(project.coverImage);
 
-        var mediaContent = project.coverImage
+        var mediaContent = coverSrc
           ? '<img src="' +
-            escapeHtml(project.coverImage) +
+            escapeHtml(coverSrc) +
             '" alt="' +
             escapeHtml(project.coverAlt || project.title) +
             '" loading="lazy" />'
@@ -251,26 +549,39 @@
   function renderWorksSection(options) {
     var worksCfg = config.worksSection || {};
     var categories = worksCfg.categories || ['ALL', 'DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS'];
-    var filtered = getFilteredProjects(state.activeCategory);
+    var isHomePreview = Boolean(options && options.homePreview);
+    var filtered = isHomePreview
+      ? projects.slice(0, 2)
+      : getFilteredProjects(state.activeCategory);
     var standaloneClass = options && options.standalone ? ' works-section--standalone' : '';
     var sectionId = options && options.id ? ' id="' + options.id + '"' : '';
 
-    var filterButtons = categories
-      .map(function (cat) {
-        var activeClass = state.activeCategory === cat ? ' is-active' : '';
-        return (
-          '<button type="button" class="filter-btn' +
-          activeClass +
-          '" data-category="' +
-          escapeHtml(cat) +
-          '" aria-pressed="' +
-          (state.activeCategory === cat ? 'true' : 'false') +
-          '">' +
-          escapeHtml(cat) +
-          '</button>'
-        );
-      })
-      .join('');
+    var filterBarHtml = isHomePreview
+      ? ''
+      : '<div class="filter-bar reveal-fade" role="group" aria-label="Filter works by category">' +
+        categories
+          .map(function (cat) {
+            var activeClass = state.activeCategory === cat ? ' is-active' : '';
+            return (
+              '<button type="button" class="filter-btn' +
+              activeClass +
+              '" data-category="' +
+              escapeHtml(cat) +
+              '" aria-pressed="' +
+              (state.activeCategory === cat ? 'true' : 'false') +
+              '">' +
+              escapeHtml(cat) +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>';
+
+    var moreLinkHtml = isHomePreview
+      ? '<div class="reveal-fade" style="text-align:center;margin-top:clamp(4.5rem,7vw,6.5rem);">' +
+        '<a href="#/works" class="btn-outline">VIEW ALL WORKS <span aria-hidden="true">→</span></a>' +
+        '</div>'
+      : '';
 
     return (
       '<section class="works-section' +
@@ -288,21 +599,21 @@
       escapeHtml(worksCfg.titleItalic || 'Works.') +
       '</span></h2>' +
       '</header>' +
-      '<div class="filter-bar reveal-fade" role="group" aria-label="Filter works by category">' +
-      filterButtons +
-      '</div>' +
+      filterBarHtml +
       '<div class="works-list" id="works-list">' +
       renderWorksListMarkup(filtered) +
       '</div>' +
+      moreLinkHtml +
       '</section>'
     );
   }
 
   function renderAboutSection() {
     var about = config.about || {};
-    var portraitHtml = about.profileImage
+    var profileSrc = resolveMediaSrc(about.profileImage);
+    var portraitHtml = profileSrc
       ? '<img src="' +
-        escapeHtml(about.profileImage) +
+        escapeHtml(profileSrc) +
         '" alt="' +
         escapeHtml(about.profileImageAlt || 'Han Seungyeon') +
         '" loading="lazy" />'
@@ -423,16 +734,18 @@
 
   function renderFilmSection() {
     var film = config.film || {};
-    var hasVideo = Boolean(film.videoUrl);
+    var videoSrc = resolveMediaSrc(film.videoUrl);
+    var posterSrc = resolveMediaSrc(film.posterUrl);
+    var hasVideo = Boolean(videoSrc);
 
     var playerInner = hasVideo
       ? '<div class="film-aspect-box">' +
         '<video id="portfolio-film-video" class="film-video" playsinline preload="metadata"' +
-        (film.posterUrl ? ' poster="' + escapeHtml(film.posterUrl) + '"' : '') +
+        (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
         '>' +
         '<source src="' +
-        escapeHtml(film.videoUrl) +
-        '" type="video/mp4" />' +
+        escapeHtml(videoSrc) +
+        '" />' +
         '</video>' +
         '</div>' +
         '<div class="film-controls" id="film-controls">' +
@@ -481,6 +794,8 @@
 
   function renderContactSection() {
     var contact = config.contact || {};
+    var safeInstagramUrl = sanitizeHref(contact.instagramUrl || '');
+    var safeResumeUrl = resolveMediaSrc(contact.resumeUrl || '');
 
     var emailRow = contact.email
       ? '<a href="mailto:' +
@@ -491,17 +806,17 @@
       : '<span class="contact-value contact-value--pending">등록 예정 · Email to be updated</span>';
 
     var instagramRow =
-      contact.instagramUrl && contact.instagramHandle
+      safeInstagramUrl && contact.instagramHandle
         ? '<a href="' +
-          escapeHtml(contact.instagramUrl) +
+          escapeHtml(safeInstagramUrl) +
           '" target="_blank" rel="noopener noreferrer" class="contact-value">' +
           escapeHtml(contact.instagramHandle) +
           '</a>'
-        : contact.instagramUrl
+        : safeInstagramUrl
         ? '<a href="' +
-          escapeHtml(contact.instagramUrl) +
+          escapeHtml(safeInstagramUrl) +
           '" target="_blank" rel="noopener noreferrer" class="contact-value">' +
-          escapeHtml(contact.instagramUrl) +
+          escapeHtml(safeInstagramUrl) +
           '</a>'
         : '<span class="contact-value contact-value--pending">등록 예정 · Instagram to be updated</span>';
 
@@ -513,9 +828,9 @@
         '</a>'
       : '<span class="contact-value contact-value--pending">등록 예정 · Phone to be updated</span>';
 
-    var resumeControl = contact.resumeUrl
+    var resumeControl = safeResumeUrl
       ? '<a href="' +
-        escapeHtml(contact.resumeUrl) +
+        escapeHtml(safeResumeUrl) +
         '" download="' +
         escapeHtml(contact.resumeFileName || 'HanSeungyeon_Resume.pdf') +
         '" class="btn-outline">' +
@@ -590,11 +905,11 @@
     var nextProject = projects[(projectIndex + 1) % projects.length];
     var details = project.details || {};
     var gallery = Array.isArray(project.gallery) ? project.gallery : [];
+    var coverSrc = resolveMediaSrc(project.coverImage);
 
-    // Build lightbox slide array: cover plate first, then gallery plates
     var slides = [
       {
-        src: project.coverImage || '',
+        src: coverSrc,
         alt: project.coverAlt || project.title,
         title: project.title + ' — Key Plate',
         caption: project.description || project.subtitle || '',
@@ -602,7 +917,7 @@
     ];
     gallery.forEach(function (item) {
       slides.push({
-        src: item.src || '',
+        src: resolveMediaSrc(item.src),
         alt: item.alt || project.title,
         title: item.plateTitle || project.title,
         caption: item.caption || '',
@@ -613,9 +928,9 @@
     var coverFrameClass =
       'detail-cover-frame' +
       (project.coverOrientation === 'landscape' ? ' detail-cover-frame--landscape' : '');
-    var coverVisual = project.coverImage
+    var coverVisual = coverSrc
       ? '<img src="' +
-        escapeHtml(project.coverImage) +
+        escapeHtml(coverSrc) +
         '" alt="' +
         escapeHtml(project.coverAlt || project.title) +
         '" loading="eager" />'
@@ -624,7 +939,6 @@
           'COLLECTION ' + escapeHtml(project.number || '')
         );
 
-    // Pair narrative notes alongside zigzag gallery plates
     var notePairs = [
       [
         { label: 'INTENT · 작품 제작 의도', value: details.intent },
@@ -644,9 +958,10 @@
       .map(function (plate, idx) {
         var slideIdx = idx + 1;
         var orientation = plate.orientation || 'portrait';
-        var plateVisual = plate.src
+        var plateSrc = resolveMediaSrc(plate.src);
+        var plateVisual = plateSrc
           ? '<img src="' +
-            escapeHtml(plate.src) +
+            escapeHtml(plateSrc) +
             '" alt="' +
             escapeHtml(plate.alt || project.title) +
             '" loading="lazy" />'
@@ -829,6 +1144,1213 @@
   }
 
   /* ------------------------------------------------------------------------
+     ADMIN PAGE (#/admin) — Gate + Media & Works Management
+  ------------------------------------------------------------------------ */
+
+  function renderAdminGatePage() {
+    return (
+      '<section class="admin-gate-section view-transition" aria-label="Admin Authentication">' +
+      '<div class="admin-modal-card" style="max-width:none;">' +
+      '<p class="kicker">ARCHIVE MANAGEMENT</p>' +
+      '<h1 class="admin-modal-title">Admin <span class="serif-italic">Access.</span></h1>' +
+      '<p class="admin-modal-desc">포트폴리오 이미지 업로드 및 관리를 위해 비밀번호를 입력해 주세요.</p>' +
+      '<form id="admin-page-gate-form" class="admin-auth-form" novalidate>' +
+      '<label class="admin-field-label" for="admin-page-passcode">PASSCODE</label>' +
+      '<input type="password" id="admin-page-passcode" class="admin-input admin-input--centered" inputmode="numeric" placeholder="••••" required />' +
+      '<p class="admin-error-msg" id="admin-page-error" role="alert"></p>' +
+      '<div class="admin-modal-buttons">' +
+      '<button type="submit" class="btn-outline">UNLOCK ARCHIVE <span aria-hidden="true">→</span></button>' +
+      '<a href="#/home" class="btn-outline btn-outline--muted">RETURN HOME</a>' +
+      '</div>' +
+      '</form>' +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderAdminMediaTab() {
+    var hero = config.hero || {};
+    var about = config.about || {};
+    var film = config.film || {};
+    var contact = config.contact || {};
+
+    var heroSrc = resolveMediaSrc(hero.image);
+    var profileSrc = resolveMediaSrc(about.profileImage);
+    var filmSrc = resolveMediaSrc(film.videoUrl);
+    var posterSrc = resolveMediaSrc(film.posterUrl);
+    var resumeSrc = resolveMediaSrc(contact.resumeUrl);
+
+    return (
+      '<div class="admin-grid-2">' +
+      // Hero Portrait Card
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Hero Featured Portrait</h2>' +
+      '<p class="admin-panel-sub">메인 화면 오른쪽에 크게 표시되는 대표 드레스 사진입니다.</p>' +
+      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      (heroSrc
+        ? '<img src="' + escapeHtml(heroSrc) + '" alt="Hero preview" />'
+        : renderArchivalPlate('No Hero Photograph', '3:4 PORTRAIT RECOMMENDED')) +
+      '</div>' +
+      '<div class="admin-dropzone" data-upload-target="hero">' +
+      '<input type="file" accept="image/*" data-file-target="hero" aria-label="Upload hero image" />' +
+      '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 브라우저에 즉시 저장</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-hero-path">OR FILE PATH (assets/images/...)</label>' +
+      '<input type="text" id="admin-hero-path" class="admin-input" data-path-target="hero" value="' +
+      escapeHtml(isIdbRef(hero.image) ? '' : hero.image || '') +
+      '" placeholder="assets/images/hero-dress.jpg" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="hero">REMOVE PHOTO</button>' +
+      '</div>' +
+      '</section>' +
+      // About Profile Photo Card
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Photographer Portrait</h2>' +
+      '<p class="admin-panel-sub">ABOUT 페이지 왼쪽에 배치되는 작가 프로필·촬영 현장 사진입니다.</p>' +
+      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      (profileSrc
+        ? '<img src="' + escapeHtml(profileSrc) + '" alt="Profile preview" />'
+        : renderArchivalPlate('No Profile Photograph', '3:4 PORTRAIT RECOMMENDED')) +
+      '</div>' +
+      '<div class="admin-dropzone" data-upload-target="profile">' +
+      '<input type="file" accept="image/*" data-file-target="profile" aria-label="Upload profile image" />' +
+      '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 브라우저에 즉시 저장</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-profile-path">OR FILE PATH (assets/images/...)</label>' +
+      '<input type="text" id="admin-profile-path" class="admin-input" data-path-target="profile" value="' +
+      escapeHtml(isIdbRef(about.profileImage) ? '' : about.profileImage || '') +
+      '" placeholder="assets/images/profile.jpg" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="profile">REMOVE PHOTO</button>' +
+      '</div>' +
+      '</section>' +
+      // Film Video Card
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Portfolio Film (16:9)</h2>' +
+      '<p class="admin-panel-sub">FILM 페이지에 표시될 포트폴리오 영상(MP4)과 썸네일을 관리합니다.</p>' +
+      '<div class="admin-preview-box">' +
+      (filmSrc
+        ? '<video src="' +
+          escapeHtml(filmSrc) +
+          '" controls playsinline' +
+          (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
+          '></video>'
+        : renderArchivalPlate('No Video Uploaded', '16:9 MP4 ARCHIVE')) +
+      '</div>' +
+      '<div class="admin-dropzone" data-upload-target="film">' +
+      '<input type="file" accept="video/mp4,video/webm,video/*" data-file-target="film" aria-label="Upload portfolio video" />' +
+      '<p class="admin-dropzone-text">UPLOAD PORTFOLIO FILM (MP4 / WEBM)</p>' +
+      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 반영됩니다</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-film-path">OR VIDEO PATH (assets/videos/...)</label>' +
+      '<input type="text" id="admin-film-path" class="admin-input" data-path-target="film" value="' +
+      escapeHtml(isIdbRef(film.videoUrl) ? '' : film.videoUrl || '') +
+      '" placeholder="assets/videos/portfolio-film.mp4" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="film">REMOVE VIDEO</button>' +
+      '</div>' +
+      '</section>' +
+      // Resume PDF Card
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Resume Document (PDF)</h2>' +
+      '<p class="admin-panel-sub">CONTACT 페이지 하단 DOWNLOAD RESUME 버튼에 연결되는 PDF입니다.</p>' +
+      '<div class="admin-preview-box">' +
+      renderArchivalPlate(
+        resumeSrc ? contact.resumeFileName || 'Resume PDF Ready' : 'No Resume PDF Registered',
+        resumeSrc ? 'ACTIVE DOWNLOAD' : 'PDF ARCHIVE'
+      ) +
+      '</div>' +
+      '<div class="admin-dropzone" data-upload-target="resume">' +
+      '<input type="file" accept="application/pdf" data-file-target="resume" aria-label="Upload resume PDF" />' +
+      '<p class="admin-dropzone-text">UPLOAD RESUME PDF</p>' +
+      '<p class="admin-dropzone-hint">PDF 파일을 선택하면 즉시 다운로드 버튼이 활성화됩니다</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-resume-path">OR DOCUMENT PATH (assets/documents/...)</label>' +
+      '<input type="text" id="admin-resume-path" class="admin-input" data-path-target="resume" value="' +
+      escapeHtml(isIdbRef(contact.resumeUrl) ? '' : contact.resumeUrl || '') +
+      '" placeholder="assets/documents/han-seungyeon-resume.pdf" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="resume">REMOVE PDF</button>' +
+      '</div>' +
+      '</section>' +
+      '</div>'
+    );
+  }
+
+  function renderAdminWorksTab() {
+    var selected =
+      projects.find(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      }) || projects[0];
+
+    var sidebarItems = projects
+      .map(function (p) {
+        var isSel = selected && p.id === selected.id;
+        return (
+          '<button type="button" class="admin-project-item' +
+          (isSel ? ' is-selected' : '') +
+          '" data-select-project="' +
+          escapeHtml(p.id) +
+          '">' +
+          '<span class="admin-project-item-meta">' +
+          escapeHtml(p.number || '') +
+          ' — ' +
+          escapeHtml(p.category || '') +
+          '</span>' +
+          '<span class="admin-project-item-title">' +
+          escapeHtml(p.title || 'Untitled') +
+          '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
+
+    if (!selected) {
+      return (
+        '<div class="admin-panel">' +
+        '<p class="admin-panel-sub">등록된 작품이 없습니다. 새 작품을 추가해 주세요.</p>' +
+        '<button type="button" class="btn-outline" id="admin-add-project-btn">+ ADD NEW PROJECT</button>' +
+        '</div>'
+      );
+    }
+
+    var coverSrc = resolveMediaSrc(selected.coverImage);
+    var gallery = Array.isArray(selected.gallery) ? selected.gallery : [];
+    var details = selected.details || {};
+
+    var platesHtml = gallery.length
+      ? gallery
+          .map(function (plate, idx) {
+            var pSrc = resolveMediaSrc(plate.src);
+            return (
+              '<div class="admin-plate-card" data-plate-idx="' +
+              idx +
+              '">' +
+              '<div>' +
+              '<div class="admin-plate-thumb">' +
+              (pSrc
+                ? '<img src="' + escapeHtml(pSrc) + '" alt="Plate preview" />'
+                : renderArchivalPlate('Plate ' + (idx + 1), 'NO IMAGE')) +
+              '</div>' +
+              '<div class="admin-action-strip">' +
+              '<label class="text-link-arrow" style="cursor:pointer;">REPLACE' +
+              '<input type="file" accept="image/*" data-replace-plate="' +
+              idx +
+              '" style="display:none;" />' +
+              '</label>' +
+              '</div>' +
+              '</div>' +
+              '<div>' +
+              '<div class="admin-form-grid-2">' +
+              '<div>' +
+              '<label class="admin-field-label">PLATE TITLE</label>' +
+              '<input type="text" class="admin-input" data-plate-field="plateTitle" data-plate-idx="' +
+              idx +
+              '" value="' +
+              escapeHtml(plate.plateTitle || '') +
+              '" />' +
+              '</div>' +
+              '<div>' +
+              '<label class="admin-field-label">ORIENTATION</label>' +
+              '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
+              idx +
+              '">' +
+              '<option value="portrait"' +
+              (plate.orientation === 'portrait' ? ' selected' : '') +
+              '>Portrait (3:4)</option>' +
+              '<option value="landscape"' +
+              (plate.orientation === 'landscape' ? ' selected' : '') +
+              '>Landscape (3:2)</option>' +
+              '<option value="wide"' +
+              (plate.orientation === 'wide' ? ' selected' : '') +
+              '>Wide Spread (16:9)</option>' +
+              '</select>' +
+              '</div>' +
+              '</div>' +
+              '<div class="admin-field-row">' +
+              '<label class="admin-field-label">CAPTION</label>' +
+              '<input type="text" class="admin-input" data-plate-field="caption" data-plate-idx="' +
+              idx +
+              '" value="' +
+              escapeHtml(plate.caption || '') +
+              '" />' +
+              '</div>' +
+              '<div class="admin-field-row">' +
+              '<label class="admin-field-label">OR IMAGE PATH (assets/images/projects/...)</label>' +
+              '<input type="text" class="admin-input" data-plate-path="' +
+              idx +
+              '" value="' +
+              escapeHtml(isIdbRef(plate.src) ? '' : plate.src || '') +
+              '" placeholder="assets/images/projects/photo.jpg" />' +
+              '</div>' +
+              '<div class="admin-action-strip">' +
+              '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" data-move-plate="' +
+              idx +
+              '" data-dir="-1"' +
+              (idx === 0 ? ' disabled' : '') +
+              '>MOVE UP ↑</button>' +
+              '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" data-move-plate="' +
+              idx +
+              '" data-dir="1"' +
+              (idx === gallery.length - 1 ? ' disabled' : '') +
+              '>MOVE DOWN ↓</button>' +
+              '<button type="button" class="admin-danger-link" data-remove-plate="' +
+              idx +
+              '">DELETE PLATE</button>' +
+              '</div>' +
+              '</div>' +
+              '</div>'
+            );
+          })
+          .join('')
+      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 갤러리 플레이트가 없습니다. 아래에서 여러 장의 사진을 한 번에 업로드할 수 있습니다.</p>';
+
+    var deleteProjectControl =
+      state.confirmDeleteProjectId === selected.id
+        ? '<span class="admin-inline-confirm">이 작품을 삭제할까요? ' +
+          '<button type="button" class="admin-danger-link" id="admin-confirm-delete-project">삭제 확인</button>' +
+          '<button type="button" class="admin-danger-link" style="color:var(--text-muted);" id="admin-cancel-delete-project">취소</button>' +
+          '</span>'
+        : '<button type="button" class="admin-danger-link" id="admin-request-delete-project">DELETE PROJECT</button>';
+
+    return (
+      '<div class="admin-works-layout">' +
+      '<aside class="admin-project-sidebar">' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">COLLECTIONS (' +
+      projects.length +
+      ')</p>' +
+      '<div class="admin-project-list">' +
+      sidebarItems +
+      '</div>' +
+      '<button type="button" class="btn-outline admin-btn-sm" style="width:100%;" id="admin-add-project-btn">+ ADD NEW PROJECT</button>' +
+      '</aside>' +
+      '<div class="admin-panel">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border-line);">' +
+      '<div>' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">EDIT COLLECTION ' +
+      escapeHtml(selected.number || '') +
+      '</p>' +
+      '<h2 class="admin-panel-title" style="margin:0;">' +
+      escapeHtml(selected.title || 'Untitled') +
+      '</h2>' +
+      '</div>' +
+      '<div class="admin-action-strip" style="margin:0;">' +
+      '<a href="#/works/' +
+      encodeURIComponent(selected.id) +
+      '" class="text-link-arrow">VIEW DETAIL PAGE →</a>' +
+      deleteProjectControl +
+      '</div>' +
+      '</div>' +
+      // Cover Image Upload
+      '<div class="admin-grid-2" style="margin-bottom:2rem;">' +
+      '<div>' +
+      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      (coverSrc
+        ? '<img src="' + escapeHtml(coverSrc) + '" alt="Cover preview" />'
+        : renderArchivalPlate(selected.title || 'Cover Plate', 'COLLECTION COVER')) +
+      '</div>' +
+      '</div>' +
+      '<div>' +
+      '<p class="admin-field-label">COVER PHOTOGRAPH (대표 사진)</p>' +
+      '<div class="admin-dropzone" data-upload-target="project-cover">' +
+      '<input type="file" accept="image/*" data-file-target="project-cover" aria-label="Upload project cover" />' +
+      '<p class="admin-dropzone-text">UPLOAD COVER PHOTOGRAPH</p>' +
+      '<p class="admin-dropzone-hint">갤러리 및 작품 상세 상단에 표시됩니다</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">OR COVER FILE PATH</label>' +
+      '<input type="text" class="admin-input" id="admin-proj-cover-path" value="' +
+      escapeHtml(isIdbRef(selected.coverImage) ? '' : selected.coverImage || '') +
+      '" placeholder="assets/images/projects/cover.jpg" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">COVER ORIENTATION</label>' +
+      '<select class="admin-select" data-proj-field="coverOrientation">' +
+      '<option value="portrait"' +
+      (selected.coverOrientation !== 'landscape' ? ' selected' : '') +
+      '>Portrait (4:5)</option>' +
+      '<option value="landscape"' +
+      (selected.coverOrientation === 'landscape' ? ' selected' : '') +
+      '>Landscape (4:3)</option>' +
+      '</select>' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" id="admin-clear-proj-cover">REMOVE COVER PHOTO</button>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      // Metadata Form
+      '<div class="admin-form-grid-2">' +
+      '<div>' +
+      '<label class="admin-field-label">COLLECTION NUMBER</label>' +
+      '<input type="text" class="admin-input" data-proj-field="number" value="' +
+      escapeHtml(selected.number || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">FILTER CATEGORY</label>' +
+      '<select class="admin-select" data-proj-field="category">' +
+      ['DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS']
+        .map(function (c) {
+          return (
+            '<option value="' +
+            c +
+            '"' +
+            ((selected.category || '').toUpperCase() === c ? ' selected' : '') +
+            '>' +
+            c +
+            '</option>'
+          );
+        })
+        .join('') +
+      '</select>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">DISPLAY CATEGORY LABEL</label>' +
+      '<input type="text" class="admin-input" data-proj-field="categoryLabel" value="' +
+      escapeHtml(selected.categoryLabel || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">PROJECT TITLE (ENGLISH)</label>' +
+      '<input type="text" class="admin-input" data-proj-field="title" value="' +
+      escapeHtml(selected.title || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">ENGLISH SUBTITLE (ITALIC)</label>' +
+      '<input type="text" class="admin-input" data-proj-field="subtitle" value="' +
+      escapeHtml(selected.subtitle || '') +
+      '" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">KOREAN DESCRIPTION (작품 설명)</label>' +
+      '<textarea class="admin-textarea" data-proj-field="description">' +
+      escapeHtml(selected.description || '') +
+      '</textarea>' +
+      '</div>' +
+      // Production Notes
+      '<div style="margin-top:2.25rem;padding-top:1.75rem;border-top:1px solid var(--border-line);">' +
+      '<h3 class="admin-panel-title" style="font-size:1.35rem;">Interview Craft Notes (제작 과정)</h3>' +
+      '<div class="admin-form-grid-2" style="margin-top:1rem;">' +
+      '<div>' +
+      '<label class="admin-field-label">INTENT · 작품 제작 의도</label>' +
+      '<textarea class="admin-textarea" data-detail-field="intent">' +
+      escapeHtml(details.intent || '') +
+      '</textarea>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">CONCEPT · 촬영 콘셉트</label>' +
+      '<textarea class="admin-textarea" data-detail-field="concept">' +
+      escapeHtml(details.concept || '') +
+      '</textarea>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">LIGHTING · 조명 활용</label>' +
+      '<textarea class="admin-textarea" data-detail-field="lighting">' +
+      escapeHtml(details.lighting || '') +
+      '</textarea>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">DIRECTION · 인물 및 포즈 연출</label>' +
+      '<textarea class="admin-textarea" data-detail-field="direction">' +
+      escapeHtml(details.direction || '') +
+      '</textarea>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">COLOR & RETOUCHING · 색보정 및 리터칭</label>' +
+      '<textarea class="admin-textarea" data-detail-field="colorRetouching">' +
+      escapeHtml(details.colorRetouching || '') +
+      '</textarea>' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">EQUIPMENT · 촬영 장비</label>' +
+      '<textarea class="admin-textarea" data-detail-field="equipment">' +
+      escapeHtml(details.equipment || '') +
+      '</textarea>' +
+      '</div>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">ROLE · 직접 담당한 제작 역할</label>' +
+      '<input type="text" class="admin-input" data-detail-field="role" value="' +
+      escapeHtml(details.role || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
+      // Detail Gallery Plates
+      '<div style="margin-top:2.5rem;padding-top:2rem;border-top:1px solid var(--border-line);">' +
+      '<h3 class="admin-panel-title" style="font-size:1.35rem;">Detail Gallery Plates (' +
+      gallery.length +
+      ')</h3>' +
+      '<p class="admin-panel-sub">작품 상세 페이지와 전체 화면 뷰어에 표시될 추가 사진들입니다.</p>' +
+      '<div class="admin-dropzone" data-upload-target="project-gallery">' +
+      '<input type="file" accept="image/*" multiple data-file-target="project-gallery" aria-label="Upload multiple gallery photos" />' +
+      '<p class="admin-dropzone-text">+ UPLOAD DETAIL PHOTOGRAPHS (MULTIPLE ALLOWED)</p>' +
+      '<p class="admin-dropzone-hint">여러 장을 동시에 선택하거나 드래그하여 갤러리에 추가할 수 있습니다</p>' +
+      '</div>' +
+      '<div class="admin-plate-list">' +
+      platesHtml +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderAdminProfileTab() {
+    var contact = config.contact || {};
+    var about = config.about || {};
+    var bioText = (about.bioParagraphs || []).join('\n');
+    var skillsText = (about.skills || []).join('\n');
+    var toolsText = (about.equipment || []).join('\n');
+
+    return (
+      '<div class="admin-grid-2">' +
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Contact Details</h2>' +
+      '<p class="admin-panel-sub">CONTACT 페이지에 표시될 실제 연락처를 입력합니다.</p>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-contact-email">EMAIL</label>' +
+      '<input type="email" id="admin-contact-email" class="admin-input" data-contact-field="email" value="' +
+      escapeHtml(contact.email || '') +
+      '" placeholder="name@example.com" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-contact-ighandle">INSTAGRAM HANDLE</label>' +
+      '<input type="text" id="admin-contact-ighandle" class="admin-input" data-contact-field="instagramHandle" value="' +
+      escapeHtml(contact.instagramHandle || '') +
+      '" placeholder="@hanseungyeon" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-contact-igurl">INSTAGRAM URL</label>' +
+      '<input type="url" id="admin-contact-igurl" class="admin-input" data-contact-field="instagramUrl" value="' +
+      escapeHtml(contact.instagramUrl || '') +
+      '" placeholder="https://instagram.com/..." />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-contact-phone">PHONE</label>' +
+      '<input type="tel" id="admin-contact-phone" class="admin-input" data-contact-field="phone" value="' +
+      escapeHtml(contact.phone || '') +
+      '" placeholder="010-0000-0000" />' +
+      '</div>' +
+      '</section>' +
+      '<section class="admin-panel">' +
+      '<h2 class="admin-panel-title">Photographer Bio &amp; Skills</h2>' +
+      '<p class="admin-panel-sub">ABOUT 페이지의 자기소개 문단과 보유 역량을 편집합니다.</p>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-bio">BIO PARAGRAPHS (줄바꿈으로 문단 구분)</label>' +
+      '<textarea id="admin-about-bio" class="admin-textarea" style="min-height:130px;">' +
+      escapeHtml(bioText) +
+      '</textarea>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-skills">PROFESSIONAL SKILLS (한 줄에 하나씩)</label>' +
+      '<textarea id="admin-about-skills" class="admin-textarea" style="min-height:120px;">' +
+      escapeHtml(skillsText) +
+      '</textarea>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-tools">TOOLS &amp; EQUIPMENT (한 줄에 하나씩)</label>' +
+      '<textarea id="admin-about-tools" class="admin-textarea" style="min-height:100px;">' +
+      escapeHtml(toolsText) +
+      '</textarea>' +
+      '</div>' +
+      '</section>' +
+      '</div>'
+    );
+  }
+
+  function renderAdminDashboardPage() {
+    var resetControl = state.confirmReset
+      ? '<span class="admin-inline-confirm">초기 상태로 되돌릴까요? ' +
+        '<button type="button" class="admin-danger-link" id="admin-confirm-reset">초기화 확인</button>' +
+        '<button type="button" class="admin-danger-link" style="color:var(--text-muted);" id="admin-cancel-reset">취소</button>' +
+        '</span>'
+      : '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-request-reset">RESET CHANGES</button>';
+
+    var tabContent = '';
+    if (state.adminTab === 'media') {
+      tabContent = renderAdminMediaTab();
+    } else if (state.adminTab === 'works') {
+      tabContent = renderAdminWorksTab();
+    } else {
+      tabContent = renderAdminProfileTab();
+    }
+
+    var statusBanner = state.adminStatusMsg
+      ? '<div class="admin-status-banner" role="status">' +
+        '<span>' +
+        escapeHtml(state.adminStatusMsg) +
+        '</span>' +
+        '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" id="admin-dismiss-status">CLOSE</button>' +
+        '</div>'
+      : '';
+
+    return (
+      '<section class="admin-page view-transition" aria-label="Portfolio Admin Dashboard">' +
+      '<header class="admin-header">' +
+      '<div>' +
+      '<p class="kicker">ARCHIVE MANAGEMENT</p>' +
+      '<h1 class="page-title" style="font-size:clamp(2.4rem,4.2vw,4rem);">Portfolio <span class="serif-italic">Admin.</span></h1>' +
+      '</div>' +
+      '<div class="admin-header-actions">' +
+      '<a href="#/home" class="btn-outline admin-btn-sm">VIEW LIVE SITE <span aria-hidden="true">→</span></a>' +
+      '<button type="button" class="btn-outline admin-btn-sm" id="admin-export-data-btn">EXPORT data.js <span aria-hidden="true">↓</span></button>' +
+      resetControl +
+      '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-logout-btn">LOCK ADMIN</button>' +
+      '</div>' +
+      '</header>' +
+      statusBanner +
+      '<div class="admin-tabs" role="tablist">' +
+      '<button type="button" class="admin-tab-btn' +
+      (state.adminTab === 'media' ? ' is-active' : '') +
+      '" data-admin-tab="media">FEATURED MEDIA · 대표 사진</button>' +
+      '<button type="button" class="admin-tab-btn' +
+      (state.adminTab === 'works' ? ' is-active' : '') +
+      '" data-admin-tab="works">WORKS &amp; GALLERY · 작품 관리</button>' +
+      '<button type="button" class="admin-tab-btn' +
+      (state.adminTab === 'profile' ? ' is-active' : '') +
+      '" data-admin-tab="profile">CONTACT &amp; PROFILE · 연락처</button>' +
+      '</div>' +
+      tabContent +
+      '</section>'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     Admin Dashboard Event Handlers
+  ------------------------------------------------------------------------ */
+
+  function refreshAdminView(statusMessage) {
+    if (statusMessage !== undefined) {
+      state.adminStatusMsg = statusMessage;
+    }
+    mainEl.innerHTML = renderAdminDashboardPage();
+    wireAdminDashboardEvents();
+  }
+
+  function bindDropzoneHighlight(zone) {
+    zone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      zone.classList.add('is-dragover');
+    });
+    zone.addEventListener('dragleave', function () {
+      zone.classList.remove('is-dragover');
+    });
+    zone.addEventListener('drop', function () {
+      zone.classList.remove('is-dragover');
+    });
+  }
+
+  function exportUpdatedDataJs() {
+    var exportConfig = deepClone(config);
+    var exportProjects = deepClone(projects);
+
+    var tasks = [];
+
+    function resolveExportValue(val, setter) {
+      if (!isIdbRef(val)) return;
+      var key = val.slice(6);
+      tasks.push(
+        getMediaBlob(key).then(function (blob) {
+          if (!blob) return;
+          return blobToDataUrl(blob).then(function (dataUrl) {
+            setter(dataUrl);
+          });
+        })
+      );
+    }
+
+    if (exportConfig.hero) {
+      resolveExportValue(exportConfig.hero.image, function (d) {
+        exportConfig.hero.image = d;
+      });
+    }
+    if (exportConfig.about) {
+      resolveExportValue(exportConfig.about.profileImage, function (d) {
+        exportConfig.about.profileImage = d;
+      });
+    }
+    if (exportConfig.film) {
+      resolveExportValue(exportConfig.film.videoUrl, function (d) {
+        exportConfig.film.videoUrl = d;
+      });
+      resolveExportValue(exportConfig.film.posterUrl, function (d) {
+        exportConfig.film.posterUrl = d;
+      });
+    }
+    if (exportConfig.contact) {
+      resolveExportValue(exportConfig.contact.resumeUrl, function (d) {
+        exportConfig.contact.resumeUrl = d;
+      });
+    }
+
+    exportProjects.forEach(function (proj) {
+      resolveExportValue(proj.coverImage, function (d) {
+        proj.coverImage = d;
+      });
+      if (Array.isArray(proj.gallery)) {
+        proj.gallery.forEach(function (pl) {
+          resolveExportValue(pl.src, function (d) {
+            pl.src = d;
+          });
+        });
+      }
+    });
+
+    Promise.all(tasks).then(function () {
+      var fileContent =
+        '/**\n' +
+        ' * HAN SEUNGYEON PHOTOGRAPHY — Exported Portfolio Data\n' +
+        ' * GitHub / Netlify 배포 시 기존 data.js 파일을 이 파일로 교체하세요.\n' +
+        ' */\n\n' +
+        'window.PORTFOLIO_CONFIG = ' +
+        JSON.stringify(exportConfig, null, 2) +
+        ';\n\n' +
+        'window.PORTFOLIO_PROJECTS = ' +
+        JSON.stringify(exportProjects, null, 2) +
+        ';\n';
+
+      var blob = new Blob([fileContent], { type: 'application/javascript;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'data.js';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      refreshAdminView('업데이트된 data.js 파일을 다운로드했습니다. Netlify 배포 시 프로젝트의 data.js와 교체해 주세요.');
+    });
+  }
+
+  function wireAdminGateEvents() {
+    var form = document.getElementById('admin-page-gate-form');
+    var input = document.getElementById('admin-page-passcode');
+    var errorEl = document.getElementById('admin-page-error');
+    if (!form || !input) return;
+
+    input.focus();
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (input.value.trim() === ADMIN_PASSCODE) {
+        setAdminAuthenticated(true);
+        state.adminStatusMsg = '관리자 인증이 완료되었습니다. 업로드한 이미지는 브라우저에 즉시 반영됩니다.';
+        renderCurrentRoute();
+      } else {
+        if (errorEl) {
+          errorEl.textContent = '비밀번호가 올바르지 않습니다. 다시 확인해 주세요.';
+        }
+        input.value = '';
+        input.focus();
+      }
+    });
+  }
+
+  function wireAdminDashboardEvents() {
+    var dismissBtn = document.getElementById('admin-dismiss-status');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () {
+        state.adminStatusMsg = '';
+        refreshAdminView('');
+      });
+    }
+
+    var logoutBtn = document.getElementById('admin-logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', function () {
+        setAdminAuthenticated(false);
+        window.location.hash = '#/home';
+      });
+    }
+
+    var exportBtn = document.getElementById('admin-export-data-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', exportUpdatedDataJs);
+    }
+
+    var reqResetBtn = document.getElementById('admin-request-reset');
+    if (reqResetBtn) {
+      reqResetBtn.addEventListener('click', function () {
+        state.confirmReset = true;
+        refreshAdminView();
+      });
+    }
+
+    var cancelResetBtn = document.getElementById('admin-cancel-reset');
+    if (cancelResetBtn) {
+      cancelResetBtn.addEventListener('click', function () {
+        state.confirmReset = false;
+        refreshAdminView();
+      });
+    }
+
+    var confirmResetBtn = document.getElementById('admin-confirm-reset');
+    if (confirmResetBtn) {
+      confirmResetBtn.addEventListener('click', function () {
+        clearAllMediaBlobs().then(function () {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch (_e) {
+            // ignore
+          }
+          config = deepClone(defaultConfig);
+          projects = deepClone(defaultProjects);
+          state.adminSelectedProjectId = projects.length ? projects[0].id : '';
+          state.confirmReset = false;
+          refreshAdminView('모든 변경 사항을 data.js 기본값으로 초기화했습니다.');
+        });
+      });
+    }
+
+    // Tab switching
+    document.querySelectorAll('[data-admin-tab]').forEach(function (tabBtn) {
+      tabBtn.addEventListener('click', function () {
+        state.adminTab = tabBtn.getAttribute('data-admin-tab') || 'media';
+        state.confirmDeleteProjectId = '';
+        refreshAdminView();
+      });
+    });
+
+    // Dropzone visual cues
+    document.querySelectorAll('.admin-dropzone').forEach(bindDropzoneHighlight);
+
+    // Media tab uploads
+    document.querySelectorAll('[data-file-target]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var target = input.getAttribute('data-file-target');
+        var files = input.files;
+        if (!files || !files.length) return;
+
+        if (target === 'hero') {
+          saveMediaBlob('hero_image', files[0]).then(function (ref) {
+            config.hero.image = ref;
+            saveOverrides();
+            refreshAdminView('메인 대표 드레스 사진이 업로드되었습니다.');
+          });
+        } else if (target === 'profile') {
+          saveMediaBlob('about_profile', files[0]).then(function (ref) {
+            config.about.profileImage = ref;
+            saveOverrides();
+            refreshAdminView('작가 프로필 사진이 업로드되었습니다.');
+          });
+        } else if (target === 'film') {
+          saveMediaBlob('film_video', files[0]).then(function (ref) {
+            config.film.videoUrl = ref;
+            saveOverrides();
+            refreshAdminView('포트폴리오 영상이 업로드되었습니다.');
+          });
+        } else if (target === 'resume') {
+          saveMediaBlob('contact_resume', files[0]).then(function (ref) {
+            config.contact.resumeUrl = ref;
+            config.contact.resumeFileName = files[0].name || 'HanSeungyeon_Resume.pdf';
+            saveOverrides();
+            refreshAdminView('이력서 PDF가 등록되었습니다.');
+          });
+        } else if (target === 'project-cover') {
+          var proj = projects.find(function (p) {
+            return p.id === state.adminSelectedProjectId;
+          });
+          if (!proj) return;
+          saveMediaBlob('proj_' + proj.id + '_cover', files[0]).then(function (ref) {
+            proj.coverImage = ref;
+            saveOverrides();
+            refreshAdminView(proj.title + ' 대표 사진이 업로드되었습니다.');
+          });
+        } else if (target === 'project-gallery') {
+          var selProj = projects.find(function (p) {
+            return p.id === state.adminSelectedProjectId;
+          });
+          if (!selProj) return;
+          if (!Array.isArray(selProj.gallery)) selProj.gallery = [];
+          var uploadPromises = Array.prototype.map.call(files, function (file, idx) {
+            var key = 'proj_' + selProj.id + '_plate_' + Date.now() + '_' + idx;
+            return saveMediaBlob(key, file).then(function (ref) {
+              var plateNum = selProj.gallery.length + idx + 1;
+              return {
+                src: ref,
+                alt: selProj.title + ' Plate ' + plateNum,
+                orientation: 'portrait',
+                plateTitle: 'Plate ' + plateNum + ' · ' + file.name.replace(/\.[^.]+$/, ''),
+                caption: '',
+              };
+            });
+          });
+          Promise.all(uploadPromises).then(function (newPlates) {
+            selProj.gallery = selProj.gallery.concat(newPlates);
+            saveOverrides();
+            refreshAdminView(newPlates.length + '장의 갤러리 사진이 추가되었습니다.');
+          });
+        }
+      });
+    });
+
+    // Media tab path inputs
+    document.querySelectorAll('[data-path-target]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var target = input.getAttribute('data-path-target');
+        var val = input.value.trim();
+        if (target === 'hero') config.hero.image = val;
+        if (target === 'profile') config.about.profileImage = val;
+        if (target === 'film') config.film.videoUrl = val;
+        if (target === 'resume') config.contact.resumeUrl = val;
+        saveOverrides();
+        refreshAdminView('경로 설정이 저장되었습니다.');
+      });
+    });
+
+    // Media tab remove buttons
+    document.querySelectorAll('[data-clear-target]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-clear-target');
+        var keyMap = {
+          hero: 'hero_image',
+          profile: 'about_profile',
+          film: 'film_video',
+          resume: 'contact_resume',
+        };
+        deleteMediaBlob(keyMap[target]).then(function () {
+          if (target === 'hero') config.hero.image = '';
+          if (target === 'profile') config.about.profileImage = '';
+          if (target === 'film') config.film.videoUrl = '';
+          if (target === 'resume') config.contact.resumeUrl = '';
+          saveOverrides();
+          refreshAdminView('등록된 파일이 제거되었습니다.');
+        });
+      });
+    });
+
+    // Works tab: select project
+    document.querySelectorAll('[data-select-project]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.adminSelectedProjectId = btn.getAttribute('data-select-project');
+        state.confirmDeleteProjectId = '';
+        refreshAdminView();
+      });
+    });
+
+    // Works tab: add project
+    var addProjBtn = document.getElementById('admin-add-project-btn');
+    if (addProjBtn) {
+      addProjBtn.addEventListener('click', function () {
+        var nextNum = String(projects.length + 1).padStart(2, '0');
+        var newId = 'collection-' + Date.now();
+        var newProject = {
+          id: newId,
+          number: nextNum,
+          category: 'DRESS',
+          categoryLabel: 'DRESS EDITORIAL',
+          title: 'New Collection.',
+          subtitle: 'A quiet study in light and grace.',
+          description: '작품 설명을 입력해 주세요.',
+          coverImage: '',
+          coverAlt: 'New collection cover',
+          coverOrientation: 'portrait',
+          details: {
+            intent: '',
+            concept: '',
+            lighting: '',
+            direction: '',
+            colorRetouching: '',
+            equipment: '',
+            role: '',
+          },
+          gallery: [],
+        };
+        projects.push(newProject);
+        state.adminSelectedProjectId = newId;
+        saveOverrides();
+        refreshAdminView('새 작품 컬렉션이 추가되었습니다.');
+      });
+    }
+
+    // Works tab: delete project inline confirmation
+    var reqDelProj = document.getElementById('admin-request-delete-project');
+    if (reqDelProj) {
+      reqDelProj.addEventListener('click', function () {
+        state.confirmDeleteProjectId = state.adminSelectedProjectId;
+        refreshAdminView();
+      });
+    }
+    var cancelDelProj = document.getElementById('admin-cancel-delete-project');
+    if (cancelDelProj) {
+      cancelDelProj.addEventListener('click', function () {
+        state.confirmDeleteProjectId = '';
+        refreshAdminView();
+      });
+    }
+    var confirmDelProj = document.getElementById('admin-confirm-delete-project');
+    if (confirmDelProj) {
+      confirmDelProj.addEventListener('click', function () {
+        projects = projects.filter(function (p) {
+          return p.id !== state.adminSelectedProjectId;
+        });
+        state.confirmDeleteProjectId = '';
+        state.adminSelectedProjectId = projects.length ? projects[0].id : '';
+        saveOverrides();
+        refreshAdminView('작품이 삭제되었습니다.');
+      });
+    }
+
+    // Selected project field updates
+    var selectedProj = projects.find(function (p) {
+      return p.id === state.adminSelectedProjectId;
+    });
+
+    if (selectedProj) {
+      var coverPathInput = document.getElementById('admin-proj-cover-path');
+      if (coverPathInput) {
+        coverPathInput.addEventListener('change', function () {
+          selectedProj.coverImage = coverPathInput.value.trim();
+          saveOverrides();
+          refreshAdminView('대표 이미지 경로가 저장되었습니다.');
+        });
+      }
+
+      var clearProjCoverBtn = document.getElementById('admin-clear-proj-cover');
+      if (clearProjCoverBtn) {
+        clearProjCoverBtn.addEventListener('click', function () {
+          deleteMediaBlob('proj_' + selectedProj.id + '_cover').then(function () {
+            selectedProj.coverImage = '';
+            saveOverrides();
+            refreshAdminView('작품 대표 사진이 제거되었습니다.');
+          });
+        });
+      }
+
+      document.querySelectorAll('[data-proj-field]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          var field = el.getAttribute('data-proj-field');
+          selectedProj[field] = el.value;
+          saveOverrides();
+          if (field === 'title' || field === 'number' || field === 'category') {
+            refreshAdminView('작품 정보가 저장되었습니다.');
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-detail-field]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          var field = el.getAttribute('data-detail-field');
+          if (!selectedProj.details) selectedProj.details = {};
+          selectedProj.details[field] = el.value;
+          saveOverrides();
+        });
+      });
+
+      // Gallery plate editing
+      document.querySelectorAll('[data-plate-field]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          var idx = parseInt(el.getAttribute('data-plate-idx') || '0', 10);
+          var field = el.getAttribute('data-plate-field');
+          if (selectedProj.gallery && selectedProj.gallery[idx]) {
+            selectedProj.gallery[idx][field] = el.value;
+            saveOverrides();
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-plate-path]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          var idx = parseInt(el.getAttribute('data-plate-path') || '0', 10);
+          if (selectedProj.gallery && selectedProj.gallery[idx]) {
+            selectedProj.gallery[idx].src = el.value.trim();
+            saveOverrides();
+            refreshAdminView('플레이트 이미지 경로가 업데이트되었습니다.');
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-replace-plate]').forEach(function (input) {
+        input.addEventListener('change', function () {
+          var idx = parseInt(input.getAttribute('data-replace-plate') || '0', 10);
+          var files = input.files;
+          if (!files || !files.length || !selectedProj.gallery || !selectedProj.gallery[idx]) return;
+          var key = 'proj_' + selectedProj.id + '_plate_' + Date.now();
+          saveMediaBlob(key, files[0]).then(function (ref) {
+            selectedProj.gallery[idx].src = ref;
+            saveOverrides();
+            refreshAdminView('갤러리 사진이 교체되었습니다.');
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-move-plate]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-move-plate') || '0', 10);
+          var dir = parseInt(btn.getAttribute('data-dir') || '0', 10);
+          var nextIdx = idx + dir;
+          if (
+            !selectedProj.gallery ||
+            nextIdx < 0 ||
+            nextIdx >= selectedProj.gallery.length
+          ) {
+            return;
+          }
+          var temp = selectedProj.gallery[idx];
+          selectedProj.gallery[idx] = selectedProj.gallery[nextIdx];
+          selectedProj.gallery[nextIdx] = temp;
+          saveOverrides();
+          refreshAdminView('사진 순서가 변경되었습니다.');
+        });
+      });
+
+      document.querySelectorAll('[data-remove-plate]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-remove-plate') || '0', 10);
+          if (!selectedProj.gallery || !selectedProj.gallery[idx]) return;
+          var removed = selectedProj.gallery.splice(idx, 1)[0];
+          var cleanup = isIdbRef(removed.src)
+            ? deleteMediaBlob(removed.src.slice(6))
+            : Promise.resolve();
+          cleanup.then(function () {
+            saveOverrides();
+            refreshAdminView('갤러리 플레이트가 삭제되었습니다.');
+          });
+        });
+      });
+    }
+
+    // Contact & Profile tab
+    document.querySelectorAll('[data-contact-field]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var field = el.getAttribute('data-contact-field');
+        if (!config.contact) config.contact = {};
+        config.contact[field] = el.value.trim();
+        saveOverrides();
+      });
+    });
+
+    var bioInput = document.getElementById('admin-about-bio');
+    if (bioInput) {
+      bioInput.addEventListener('change', function () {
+        config.about.bioParagraphs = bioInput.value
+          .split('\n')
+          .map(function (line) {
+            return line.trim();
+          })
+          .filter(Boolean);
+        saveOverrides();
+      });
+    }
+
+    var skillsInput = document.getElementById('admin-about-skills');
+    if (skillsInput) {
+      skillsInput.addEventListener('change', function () {
+        config.about.skills = skillsInput.value
+          .split('\n')
+          .map(function (line) {
+            return line.trim();
+          })
+          .filter(Boolean);
+        saveOverrides();
+      });
+    }
+
+    var toolsInput = document.getElementById('admin-about-tools');
+    if (toolsInput) {
+      toolsInput.addEventListener('change', function () {
+        config.about.equipment = toolsInput.value
+          .split('\n')
+          .map(function (line) {
+            return line.trim();
+          })
+          .filter(Boolean);
+        saveOverrides();
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Admin Passcode Modal Controls
+  ------------------------------------------------------------------------ */
+
+  function openAdminModal() {
+    if (isAdminAuthenticated()) {
+      window.location.hash = '#/admin';
+      return;
+    }
+    state.lastFocusedBeforeModal = document.activeElement;
+    if (adminModalErrorEl) adminModalErrorEl.textContent = '';
+    if (adminModalPassInput) adminModalPassInput.value = '';
+    adminModalEl.hidden = false;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function () {
+      adminModalEl.classList.add('is-open');
+    });
+    if (adminModalPassInput) adminModalPassInput.focus();
+  }
+
+  function closeAdminModal() {
+    if (!adminModalEl || adminModalEl.hidden) return;
+    adminModalEl.classList.remove('is-open');
+    document.body.style.overflow = '';
+    setTimeout(function () {
+      adminModalEl.hidden = true;
+      if (state.lastFocusedBeforeModal && state.lastFocusedBeforeModal.focus) {
+        state.lastFocusedBeforeModal.focus();
+      }
+    }, 220);
+  }
+
+  function initAdminModalEvents() {
+    if (openAdminModalBtn) {
+      openAdminModalBtn.addEventListener('click', openAdminModal);
+    }
+    if (adminModalCloseBtn) {
+      adminModalCloseBtn.addEventListener('click', closeAdminModal);
+    }
+    if (adminModalCancelBtn) {
+      adminModalCancelBtn.addEventListener('click', closeAdminModal);
+    }
+    if (adminModalEl) {
+      adminModalEl.addEventListener('click', function (e) {
+        if (e.target === adminModalEl) {
+          closeAdminModal();
+        }
+      });
+    }
+    if (adminModalForm) {
+      adminModalForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var entered = adminModalPassInput ? adminModalPassInput.value.trim() : '';
+        if (entered === ADMIN_PASSCODE) {
+          setAdminAuthenticated(true);
+          closeAdminModal();
+          state.adminStatusMsg =
+            '관리자 인증이 완료되었습니다. 업로드한 사진과 설정은 즉시 포트폴리오에 반영됩니다.';
+          if (window.location.hash === '#/admin') {
+            renderCurrentRoute();
+          } else {
+            window.location.hash = '#/admin';
+          }
+        } else {
+          if (adminModalErrorEl) {
+            adminModalErrorEl.textContent = '비밀번호가 올바르지 않습니다. 다시 확인해 주세요.';
+          }
+          if (adminModalPassInput) {
+            adminModalPassInput.value = '';
+            adminModalPassInput.focus();
+          }
+        }
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
      Page Rendering & Event Wiring
   ------------------------------------------------------------------------ */
 
@@ -1000,7 +2522,7 @@
     if (!pendingBtn || !noteEl) return;
 
     pendingBtn.addEventListener('click', function () {
-      noteEl.textContent = '이력서 PDF 파일이 data.js에 등록되면 즉시 다운로드할 수 있습니다.';
+      noteEl.textContent = '관리자 페이지 또는 data.js에 이력서 PDF를 등록하면 다운로드할 수 있습니다.';
     });
   }
 
@@ -1025,10 +2547,7 @@
       html =
         '<div class="view-transition">' +
         renderHeroSection() +
-        renderWorksSection({ id: 'home-works', standalone: false }) +
-        renderAboutSection() +
-        renderFilmSection() +
-        renderContactSection() +
+        renderWorksSection({ id: 'home-works', standalone: false, homePreview: true }) +
         '</div>';
     } else if (route.name === 'works') {
       html =
@@ -1043,17 +2562,27 @@
       html = '<div class="view-transition">' + renderContactSection() + '</div>';
     } else if (route.name === 'project') {
       html = renderProjectDetailPage(route.id);
+    } else if (route.name === 'admin') {
+      html = isAdminAuthenticated() ? renderAdminDashboardPage() : renderAdminGatePage();
     }
 
     mainEl.innerHTML = html;
     window.scrollTo({ top: 0, behavior: 'auto' });
 
-    wireHeroScroll();
-    wireWorksFilter();
-    wireFilmControls();
-    wireResumePendingNotice();
-    wireProjectLightboxTriggers();
-    setupRevealAnimations();
+    if (route.name === 'admin') {
+      if (isAdminAuthenticated()) {
+        wireAdminDashboardEvents();
+      } else {
+        wireAdminGateEvents();
+      }
+    } else {
+      wireHeroScroll();
+      wireWorksFilter();
+      wireFilmControls();
+      wireResumePendingNotice();
+      wireProjectLightboxTriggers();
+      setupRevealAnimations();
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1149,12 +2678,13 @@
         } else if (e.key === 'ArrowRight') {
           stepLightbox(1);
         }
+      } else if (adminModalEl && !adminModalEl.hidden && e.key === 'Escape') {
+        closeAdminModal();
       } else if (!mobileDrawer.hidden && e.key === 'Escape') {
         closeMobileMenu();
       }
     });
 
-    // Touch swipe for mobile devices
     var touchStartX = 0;
     var touchStartY = 0;
     lightboxStageEl.addEventListener(
@@ -1237,10 +2767,15 @@
     if (!window.location.hash) {
       window.history.replaceState(null, '', '#/home');
     }
+    loadOverrides();
     initChromeControls();
+    initAdminModalEvents();
     initLightboxEvents();
     window.addEventListener('hashchange', renderCurrentRoute);
-    renderCurrentRoute();
+
+    loadAllMediaBlobs().then(function () {
+      renderCurrentRoute();
+    });
   }
 
   if (document.readyState === 'loading') {

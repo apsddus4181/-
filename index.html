@@ -45,17 +45,27 @@
           <a href="#/contact" class="nav-link" data-route="contact">CONTACT</a>
         </nav>
 
-        <button
-          type="button"
-          class="mobile-menu-toggle"
-          id="mobile-menu-toggle"
-          aria-label="Open navigation menu"
-          aria-expanded="false"
-          aria-controls="mobile-nav-drawer"
-        >
-          <span class="hamburger-line"></span>
-          <span class="hamburger-line"></span>
-        </button>
+        <div class="header-right-actions">
+          <button
+            type="button"
+            class="header-admin-btn"
+            id="open-admin-modal-btn"
+            aria-label="Open archive administration"
+          >
+            ADMIN
+          </button>
+          <button
+            type="button"
+            class="mobile-menu-toggle"
+            id="mobile-menu-toggle"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-drawer"
+          >
+            <span class="hamburger-line"></span>
+            <span class="hamburger-line"></span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -110,6 +120,55 @@
         </button>
       </div>
     </footer>
+
+    <!-- Admin Passcode Modal -->
+    <div
+      class="admin-modal"
+      id="admin-auth-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-modal-title"
+      hidden
+    >
+      <div class="admin-modal-card">
+        <button
+          type="button"
+          class="admin-modal-close"
+          id="admin-modal-close"
+          aria-label="Close admin window"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+        <p class="kicker">ARCHIVE MANAGEMENT</p>
+        <h2 class="admin-modal-title" id="admin-modal-title">
+          Admin <span class="serif-italic">Access.</span>
+        </h2>
+        <p class="admin-modal-desc">
+          포트폴리오 이미지 업로드 및 관리를 위해 관리자 비밀번호를 입력해 주세요.
+        </p>
+        <form id="admin-modal-form" class="admin-auth-form" novalidate>
+          <label class="admin-field-label" for="admin-modal-passcode">PASSCODE</label>
+          <input
+            type="password"
+            id="admin-modal-passcode"
+            class="admin-input admin-input--centered"
+            inputmode="numeric"
+            autocomplete="current-password"
+            placeholder="••••"
+            required
+          />
+          <p class="admin-error-msg" id="admin-modal-error" role="alert"></p>
+          <div class="admin-modal-buttons">
+            <button type="submit" class="btn-outline">
+              ENTER ADMIN <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn-outline btn-outline--muted" id="admin-modal-cancel">
+              CANCEL
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- Fullscreen Lightbox Viewer -->
     <div
