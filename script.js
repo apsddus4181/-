@@ -28,6 +28,7 @@
   var footerCopyEl = document.getElementById('footer-copy');
   var backToTopBtn = document.getElementById('back-to-top-btn');
   var openAdminModalBtn = document.getElementById('open-admin-modal-btn');
+  var mobileAdminBtn = document.getElementById('mobile-admin-btn');
   var mobileToggleBtn = document.getElementById('mobile-menu-toggle');
   var mobileCloseBtn = document.getElementById('mobile-menu-close');
   var mobileDrawer = document.getElementById('mobile-nav-drawer');
@@ -418,6 +419,9 @@
         link.removeAttribute('aria-current');
       }
     });
+    if (mobileAdminBtn) {
+      mobileAdminBtn.classList.toggle('is-active', routeName === 'admin');
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -2675,6 +2679,12 @@
   function initAdminModalEvents() {
     if (openAdminModalBtn) {
       openAdminModalBtn.addEventListener('click', openAdminModal);
+    }
+    if (mobileAdminBtn) {
+      mobileAdminBtn.addEventListener('click', function () {
+        closeMobileMenu();
+        openAdminModal();
+      });
     }
     if (adminModalCloseBtn) {
       adminModalCloseBtn.addEventListener('click', closeAdminModal);

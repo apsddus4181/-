@@ -346,6 +346,26 @@ input:focus-visible {
   background-color: var(--text-main);
 }
 
+.mobile-nav-admin-btn {
+  margin-top: 0.45rem;
+  padding: 0.42rem 1.2rem;
+  border: 1px solid var(--border-line);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color 250ms ease, border-color 250ms ease;
+}
+
+.mobile-nav-admin-btn:hover,
+.mobile-nav-admin-btn.is-active {
+  color: var(--text-main);
+  border-color: var(--text-main);
+}
+
 .mobile-nav-caption {
   margin: 0;
   text-align: center;
@@ -2255,6 +2275,54 @@ a.contact-value:hover {
     --header-height: 70px;
   }
 
+  /* Tablet & Mobile ONLY: move nav + ADMIN into drawer; keep top bar clean */
+  .header-inner {
+    grid-template-columns: 1fr auto;
+  }
+
+  .desktop-nav {
+    display: none;
+  }
+
+  .header-admin-btn {
+    display: none;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  /* Keep categories + bottom ADMIN compact inside the upper half (above 50vh) */
+  .mobile-nav-overlay {
+    justify-content: flex-start;
+    padding: 1rem 1.75rem 2.25rem;
+  }
+
+  .mobile-nav-header {
+    padding-bottom: 0.9rem;
+  }
+
+  .mobile-nav-links {
+    margin: clamp(0.85rem, 2.2vh, 1.5rem) 0 0;
+    gap: clamp(0.45rem, 1.15vh, 0.85rem);
+  }
+
+  .mobile-nav-link {
+    font-size: clamp(1.125rem, 2.4vh, 1.45rem);
+    line-height: 1.18;
+    padding: 0.16rem 0.5rem;
+  }
+
+  .mobile-nav-admin-btn {
+    margin-top: clamp(0.35rem, 0.9vh, 0.65rem);
+    padding: 0.4rem 1.2rem;
+    font-size: 0.6875rem;
+  }
+
+  .mobile-nav-caption {
+    margin-top: auto;
+  }
+
   .hero-section {
     grid-template-columns: 1fr;
     min-height: auto;
@@ -2321,21 +2389,17 @@ a.contact-value:hover {
     --header-height: 64px;
   }
 
-  .header-inner {
-    grid-template-columns: 1fr auto;
+  .mobile-nav-overlay {
+    padding: 0.9rem 1.5rem 2rem;
   }
 
-  .desktop-nav {
-    display: none;
+  .mobile-nav-links {
+    margin: clamp(0.75rem, 1.8vh, 1.25rem) 0 0;
+    gap: clamp(0.4rem, 1vh, 0.7rem);
   }
 
-  .mobile-menu-toggle {
-    display: inline-flex;
-  }
-
-  .header-admin-btn {
-    padding: 0.42rem 0.75rem;
-    font-size: 0.625rem;
+  .mobile-nav-link {
+    font-size: clamp(1.05rem, 2.2vh, 1.3rem);
   }
 
   .hero-frame {
