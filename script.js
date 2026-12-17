@@ -1182,19 +1182,19 @@
 
     return (
       '<div class="admin-grid-2">' +
-      // Hero Portrait Card
+      // Hero Portrait & Copy Card
       '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Hero Featured Portrait</h2>' +
-      '<p class="admin-panel-sub">메인 화면 오른쪽에 크게 표시되는 대표 드레스 사진입니다.</p>' +
-      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      '<h2 class="admin-panel-title">Hero Featured Portrait &amp; Copy</h2>' +
+      '<p class="admin-panel-sub">사진을 미리보기 박스나 업로드 영역에 끌어다 놓으면 바로 등록됩니다.</p>' +
+      '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="hero">' +
       (heroSrc
         ? '<img src="' + escapeHtml(heroSrc) + '" alt="Hero preview" />'
-        : renderArchivalPlate('No Hero Photograph', '3:4 PORTRAIT RECOMMENDED')) +
+        : renderArchivalPlate('Drop Hero Photograph Here', '3:4 PORTRAIT RECOMMENDED')) +
       '</div>' +
-      '<div class="admin-dropzone" data-upload-target="hero">' +
+      '<div class="admin-dropzone" data-drop-target="hero">' +
       '<input type="file" accept="image/*" data-file-target="hero" aria-label="Upload hero image" />' +
       '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
-      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 브라우저에 즉시 저장</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 끌어다 놓으면 즉시 반영됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-hero-path">OR FILE PATH (assets/images/...)</label>' +
@@ -1205,20 +1205,54 @@
       '<div class="admin-action-strip">' +
       '<button type="button" class="admin-danger-link" data-clear-target="hero">REMOVE PHOTO</button>' +
       '</div>' +
+      '<div class="admin-section-divider">' +
+      '<div class="admin-form-grid-2">' +
+      '<div>' +
+      '<label class="admin-field-label">HERO KICKER</label>' +
+      '<input type="text" class="admin-input" data-hero-field="kicker" value="' +
+      escapeHtml(hero.kicker || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">BUTTON LABEL</label>' +
+      '<input type="text" class="admin-input" data-hero-field="ctaLabel" value="' +
+      escapeHtml(hero.ctaLabel || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">TITLE LINE 1 (REGULAR)</label>' +
+      '<input type="text" class="admin-input" data-hero-field="titleRegular" value="' +
+      escapeHtml(hero.titleRegular || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">TITLE LINE 2 (ITALIC)</label>' +
+      '<input type="text" class="admin-input" data-hero-field="titleItalic" value="' +
+      escapeHtml(hero.titleItalic || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">HERO INTRO COPY (ITALIC)</label>' +
+      '<textarea class="admin-textarea" data-hero-field="description">' +
+      escapeHtml(hero.description || '') +
+      '</textarea>' +
+      '</div>' +
+      '</div>' +
       '</section>' +
       // About Profile Photo Card
       '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Photographer Portrait</h2>' +
+      '<h2 class="admin-panel-title">Photographer Portrait (About)</h2>' +
       '<p class="admin-panel-sub">ABOUT 페이지 왼쪽에 배치되는 작가 프로필·촬영 현장 사진입니다.</p>' +
-      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="profile">' +
       (profileSrc
         ? '<img src="' + escapeHtml(profileSrc) + '" alt="Profile preview" />'
-        : renderArchivalPlate('No Profile Photograph', '3:4 PORTRAIT RECOMMENDED')) +
+        : renderArchivalPlate('Drop Profile Photograph Here', '3:4 PORTRAIT RECOMMENDED')) +
       '</div>' +
-      '<div class="admin-dropzone" data-upload-target="profile">' +
+      '<div class="admin-dropzone" data-drop-target="profile">' +
       '<input type="file" accept="image/*" data-file-target="profile" aria-label="Upload profile image" />' +
       '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
-      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 브라우저에 즉시 저장</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 끌어다 놓으면 즉시 반영됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-profile-path">OR FILE PATH (assets/images/...)</label>' +
@@ -1230,23 +1264,23 @@
       '<button type="button" class="admin-danger-link" data-clear-target="profile">REMOVE PHOTO</button>' +
       '</div>' +
       '</section>' +
-      // Film Video Card
+      // Film Video & Poster Card
       '<section class="admin-panel">' +
       '<h2 class="admin-panel-title">Portfolio Film (16:9)</h2>' +
-      '<p class="admin-panel-sub">FILM 페이지에 표시될 포트폴리오 영상(MP4)과 썸네일을 관리합니다.</p>' +
-      '<div class="admin-preview-box">' +
+      '<p class="admin-panel-sub">영상 파일(MP4/WebM)을 아래 박스나 업로드 영역에 끌어다 놓으세요.</p>' +
+      '<div class="admin-preview-box" data-drop-target="film">' +
       (filmSrc
         ? '<video src="' +
           escapeHtml(filmSrc) +
           '" controls playsinline' +
           (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
           '></video>'
-        : renderArchivalPlate('No Video Uploaded', '16:9 MP4 ARCHIVE')) +
+        : renderArchivalPlate('Drop Video File Here', '16:9 MP4 / WEBM ARCHIVE')) +
       '</div>' +
-      '<div class="admin-dropzone" data-upload-target="film">' +
+      '<div class="admin-dropzone" data-drop-target="film">' +
       '<input type="file" accept="video/mp4,video/webm,video/*" data-file-target="film" aria-label="Upload portfolio video" />' +
-      '<p class="admin-dropzone-text">UPLOAD PORTFOLIO FILM (MP4 / WEBM)</p>' +
-      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 반영됩니다</p>' +
+      '<p class="admin-dropzone-text">CLICK OR DROP VIDEO (MP4 / WEBM)</p>' +
+      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 즉시 반영됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-film-path">OR VIDEO PATH (assets/videos/...)</label>' +
@@ -1257,21 +1291,60 @@
       '<div class="admin-action-strip">' +
       '<button type="button" class="admin-danger-link" data-clear-target="film">REMOVE VIDEO</button>' +
       '</div>' +
+      '<div class="admin-section-divider">' +
+      '<p class="admin-field-label">VIDEO POSTER THUMBNAIL (선택 사항)</p>' +
+      '<div class="admin-dropzone" data-drop-target="film-poster">' +
+      '<input type="file" accept="image/*" data-file-target="film-poster" aria-label="Upload film poster image" />' +
+      '<p class="admin-dropzone-text">' +
+      (posterSrc ? 'POSTER REGISTERED · DROP TO REPLACE' : 'DROP POSTER IMAGE HERE') +
+      '</p>' +
+      '<p class="admin-dropzone-hint">재생 전 화면에 보일 대표 썸네일 이미지</p>' +
+      '</div>' +
+      (posterSrc
+        ? '<div class="admin-action-strip"><button type="button" class="admin-danger-link" data-clear-target="film-poster">REMOVE POSTER</button></div>'
+        : '') +
+      '<div class="admin-form-grid-2" style="margin-top:1.15rem;">' +
+      '<div>' +
+      '<label class="admin-field-label">FILM TITLE (REGULAR)</label>' +
+      '<input type="text" class="admin-input" data-film-field="titleRegular" value="' +
+      escapeHtml(film.titleRegular || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">FILM TITLE (ITALIC)</label>' +
+      '<input type="text" class="admin-input" data-film-field="titleItalic" value="' +
+      escapeHtml(film.titleItalic || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">ENGLISH QUOTE (ITALIC)</label>' +
+      '<input type="text" class="admin-input" data-film-field="quote" value="' +
+      escapeHtml(film.quote || '') +
+      '" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">KOREAN SUBTITLE</label>' +
+      '<input type="text" class="admin-input" data-film-field="koreanSubtitle" value="' +
+      escapeHtml(film.koreanSubtitle || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
       '</section>' +
       // Resume PDF Card
       '<section class="admin-panel">' +
       '<h2 class="admin-panel-title">Resume Document (PDF)</h2>' +
-      '<p class="admin-panel-sub">CONTACT 페이지 하단 DOWNLOAD RESUME 버튼에 연결되는 PDF입니다.</p>' +
-      '<div class="admin-preview-box">' +
+      '<p class="admin-panel-sub">CONTACT 페이지의 이력서 PDF를 끌어다 놓아 등록하세요.</p>' +
+      '<div class="admin-preview-box" data-drop-target="resume">' +
       renderArchivalPlate(
-        resumeSrc ? contact.resumeFileName || 'Resume PDF Ready' : 'No Resume PDF Registered',
+        resumeSrc ? contact.resumeFileName || 'Resume PDF Ready' : 'Drop Resume PDF Here',
         resumeSrc ? 'ACTIVE DOWNLOAD' : 'PDF ARCHIVE'
       ) +
       '</div>' +
-      '<div class="admin-dropzone" data-upload-target="resume">' +
+      '<div class="admin-dropzone" data-drop-target="resume">' +
       '<input type="file" accept="application/pdf" data-file-target="resume" aria-label="Upload resume PDF" />' +
-      '<p class="admin-dropzone-text">UPLOAD RESUME PDF</p>' +
-      '<p class="admin-dropzone-hint">PDF 파일을 선택하면 즉시 다운로드 버튼이 활성화됩니다</p>' +
+      '<p class="admin-dropzone-text">CLICK OR DROP RESUME PDF</p>' +
+      '<p class="admin-dropzone-hint">PDF 파일을 놓으면 즉시 다운로드 버튼이 활성화됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-resume-path">OR DOCUMENT PATH (assets/documents/...)</label>' +
@@ -1294,23 +1367,38 @@
       }) || projects[0];
 
     var sidebarItems = projects
-      .map(function (p) {
+      .map(function (p, idx) {
         var isSel = selected && p.id === selected.id;
         return (
-          '<button type="button" class="admin-project-item' +
+          '<div class="admin-project-item' +
           (isSel ? ' is-selected' : '') +
-          '" data-select-project="' +
+          '" style="padding:0.75rem 0.65rem;">' +
+          '<button type="button" style="text-align:left;width:100%;" data-select-project="' +
           escapeHtml(p.id) +
           '">' +
           '<span class="admin-project-item-meta">' +
           escapeHtml(p.number || '') +
           ' — ' +
           escapeHtml(p.category || '') +
-          '</span>' +
+          (idx < 2 ? ' · HOME' : '') +
+          '</span><br />' +
           '<span class="admin-project-item-title">' +
           escapeHtml(p.title || 'Untitled') +
           '</span>' +
-          '</button>'
+          '</button>' +
+          '<div class="admin-action-strip" style="margin-top:0.45rem;">' +
+          '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" data-move-project="' +
+          idx +
+          '" data-dir="-1"' +
+          (idx === 0 ? ' disabled' : '') +
+          '>↑ UP</button>' +
+          '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" data-move-project="' +
+          idx +
+          '" data-dir="1"' +
+          (idx === projects.length - 1 ? ' disabled' : '') +
+          '>↓ DOWN</button>' +
+          '</div>' +
+          '</div>'
         );
       })
       .join('');
@@ -1335,12 +1423,16 @@
             return (
               '<div class="admin-plate-card" data-plate-idx="' +
               idx +
+              '" data-drop-plate="' +
+              idx +
               '">' +
               '<div>' +
-              '<div class="admin-plate-thumb">' +
+              '<div class="admin-plate-thumb" data-drop-plate="' +
+              idx +
+              '">' +
               (pSrc
                 ? '<img src="' + escapeHtml(pSrc) + '" alt="Plate preview" />'
-                : renderArchivalPlate('Plate ' + (idx + 1), 'NO IMAGE')) +
+                : renderArchivalPlate('Drop Photo Here', 'PLATE ' + (idx + 1))) +
               '</div>' +
               '<div class="admin-action-strip">' +
               '<label class="text-link-arrow" style="cursor:pointer;">REPLACE' +
@@ -1413,7 +1505,7 @@
             );
           })
           .join('')
-      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 갤러리 플레이트가 없습니다. 아래에서 여러 장의 사진을 한 번에 업로드할 수 있습니다.</p>';
+      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 갤러리 플레이트가 없습니다. 아래 박스에 여러 장의 사진을 한 번에 끌어다 놓아 추가할 수 있습니다.</p>';
 
     var deleteProjectControl =
       state.confirmDeleteProjectId === selected.id
@@ -1429,6 +1521,7 @@
       '<p class="kicker" style="margin-bottom:0.25rem;">COLLECTIONS (' +
       projects.length +
       ')</p>' +
+      '<p class="admin-panel-sub" style="margin-bottom:0.75rem;font-size:0.8rem;">상위 2개 작품이 HOME에 표시됩니다.</p>' +
       '<div class="admin-project-list">' +
       sidebarItems +
       '</div>' +
@@ -1454,18 +1547,18 @@
       // Cover Image Upload
       '<div class="admin-grid-2" style="margin-bottom:2rem;">' +
       '<div>' +
-      '<div class="admin-preview-box admin-preview-box--portrait">' +
+      '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="project-cover">' +
       (coverSrc
         ? '<img src="' + escapeHtml(coverSrc) + '" alt="Cover preview" />'
-        : renderArchivalPlate(selected.title || 'Cover Plate', 'COLLECTION COVER')) +
+        : renderArchivalPlate('Drop Cover Photo Here', 'COLLECTION COVER')) +
       '</div>' +
       '</div>' +
       '<div>' +
       '<p class="admin-field-label">COVER PHOTOGRAPH (대표 사진)</p>' +
-      '<div class="admin-dropzone" data-upload-target="project-cover">' +
+      '<div class="admin-dropzone" data-drop-target="project-cover">' +
       '<input type="file" accept="image/*" data-file-target="project-cover" aria-label="Upload project cover" />' +
-      '<p class="admin-dropzone-text">UPLOAD COVER PHOTOGRAPH</p>' +
-      '<p class="admin-dropzone-hint">갤러리 및 작품 상세 상단에 표시됩니다</p>' +
+      '<p class="admin-dropzone-text">CLICK OR DROP COVER PHOTOGRAPH</p>' +
+      '<p class="admin-dropzone-hint">왼쪽 미리보기 박스나 이곳에 사진을 끌어다 놓으세요</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label">OR COVER FILE PATH</label>' +
@@ -1593,11 +1686,11 @@
       '<h3 class="admin-panel-title" style="font-size:1.35rem;">Detail Gallery Plates (' +
       gallery.length +
       ')</h3>' +
-      '<p class="admin-panel-sub">작품 상세 페이지와 전체 화면 뷰어에 표시될 추가 사진들입니다.</p>' +
-      '<div class="admin-dropzone" data-upload-target="project-gallery">' +
+      '<p class="admin-panel-sub">여러 장의 사진을 끌어다 놓거나 각 플레이트 카드 위에 새 사진을 놓아 바로 교체할 수 있습니다.</p>' +
+      '<div class="admin-dropzone" data-drop-target="project-gallery">' +
       '<input type="file" accept="image/*" multiple data-file-target="project-gallery" aria-label="Upload multiple gallery photos" />' +
-      '<p class="admin-dropzone-text">+ UPLOAD DETAIL PHOTOGRAPHS (MULTIPLE ALLOWED)</p>' +
-      '<p class="admin-dropzone-hint">여러 장을 동시에 선택하거나 드래그하여 갤러리에 추가할 수 있습니다</p>' +
+      '<p class="admin-dropzone-text">+ CLICK OR DROP DETAIL PHOTOGRAPHS (MULTIPLE)</p>' +
+      '<p class="admin-dropzone-hint">여러 장을 동시에 선택하거나 끌어다 놓으면 갤러리에 즉시 추가됩니다</p>' +
       '</div>' +
       '<div class="admin-plate-list">' +
       platesHtml +
@@ -1611,16 +1704,85 @@
   function renderAdminProfileTab() {
     var contact = config.contact || {};
     var about = config.about || {};
+    var edu = about.education || {};
     var bioText = (about.bioParagraphs || []).join('\n');
     var skillsText = (about.skills || []).join('\n');
     var toolsText = (about.equipment || []).join('\n');
+    var experiences = Array.isArray(about.experiences) ? about.experiences : [];
+
+    var expCardsHtml = experiences
+      .map(function (exp, idx) {
+        return (
+          '<div class="admin-exp-card">' +
+          '<div class="admin-form-grid-2">' +
+          '<div>' +
+          '<label class="admin-field-label">EXPERIENCE TITLE</label>' +
+          '<input type="text" class="admin-input" data-exp-field="title" data-exp-idx="' +
+          idx +
+          '" value="' +
+          escapeHtml(exp.title || '') +
+          '" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">SUBTITLE / ROLE</label>' +
+          '<input type="text" class="admin-input" data-exp-field="subtitle" data-exp-idx="' +
+          idx +
+          '" value="' +
+          escapeHtml(exp.subtitle || '') +
+          '" />' +
+          '</div>' +
+          '</div>' +
+          '<div class="admin-field-row">' +
+          '<label class="admin-field-label">DESCRIPTION</label>' +
+          '<textarea class="admin-textarea" data-exp-field="description" data-exp-idx="' +
+          idx +
+          '">' +
+          escapeHtml(exp.description || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div class="admin-action-strip">' +
+          '<button type="button" class="admin-danger-link" data-remove-exp="' +
+          idx +
+          '">REMOVE EXPERIENCE</button>' +
+          '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
 
     return (
       '<div class="admin-grid-2">' +
       '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Contact Details</h2>' +
-      '<p class="admin-panel-sub">CONTACT 페이지에 표시될 실제 연락처를 입력합니다.</p>' +
+      '<h2 class="admin-panel-title">Contact Details &amp; Heading</h2>' +
+      '<p class="admin-panel-sub">CONTACT 페이지 문구와 실제 연락처를 직접 수정합니다.</p>' +
+      '<div class="admin-form-grid-2">' +
+      '<div>' +
+      '<label class="admin-field-label">TITLE LINE 1</label>' +
+      '<input type="text" class="admin-input" data-contact-field="titleRegular" value="' +
+      escapeHtml(contact.titleRegular || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">TITLE LINE 2 (ITALIC)</label>' +
+      '<input type="text" class="admin-input" data-contact-field="titleItalic" value="' +
+      escapeHtml(contact.titleItalic || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
       '<div class="admin-field-row">' +
+      '<label class="admin-field-label">ENGLISH SUBTITLE</label>' +
+      '<input type="text" class="admin-input" data-contact-field="englishSubtitle" value="' +
+      escapeHtml(contact.englishSubtitle || '') +
+      '" />' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label">KOREAN SUBTITLE</label>' +
+      '<input type="text" class="admin-input" data-contact-field="koreanSubtitle" value="' +
+      escapeHtml(contact.koreanSubtitle || '') +
+      '" />' +
+      '</div>' +
+      '<div class="admin-section-divider">' +
+      '<div class="admin-field-row" style="margin-top:0;">' +
       '<label class="admin-field-label" for="admin-contact-email">EMAIL</label>' +
       '<input type="email" id="admin-contact-email" class="admin-input" data-contact-field="email" value="' +
       escapeHtml(contact.email || '') +
@@ -1644,10 +1806,37 @@
       escapeHtml(contact.phone || '') +
       '" placeholder="010-0000-0000" />' +
       '</div>' +
+      '</div>' +
       '</section>' +
       '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Photographer Bio &amp; Skills</h2>' +
-      '<p class="admin-panel-sub">ABOUT 페이지의 자기소개 문단과 보유 역량을 편집합니다.</p>' +
+      '<h2 class="admin-panel-title">Photographer Bio &amp; Education</h2>' +
+      '<p class="admin-panel-sub">ABOUT 페이지의 작가 정보, 학력, 역량, 경력을 수정합니다.</p>' +
+      '<div class="admin-form-grid-2">' +
+      '<div>' +
+      '<label class="admin-field-label">PHOTOGRAPHER NAME</label>' +
+      '<input type="text" class="admin-input" data-about-field="name" value="' +
+      escapeHtml(about.name || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">ROLE / TITLE</label>' +
+      '<input type="text" class="admin-input" data-about-field="role" value="' +
+      escapeHtml(about.role || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">EDUCATION · SCHOOL</label>' +
+      '<input type="text" class="admin-input" data-edu-field="school" value="' +
+      escapeHtml(edu.school || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">EDUCATION · MAJOR</label>' +
+      '<input type="text" class="admin-input" data-edu-field="major" value="' +
+      escapeHtml(edu.major || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-about-bio">BIO PARAGRAPHS (줄바꿈으로 문단 구분)</label>' +
       '<textarea id="admin-about-bio" class="admin-textarea" style="min-height:130px;">' +
@@ -1656,15 +1845,22 @@
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-about-skills">PROFESSIONAL SKILLS (한 줄에 하나씩)</label>' +
-      '<textarea id="admin-about-skills" class="admin-textarea" style="min-height:120px;">' +
+      '<textarea id="admin-about-skills" class="admin-textarea" style="min-height:110px;">' +
       escapeHtml(skillsText) +
       '</textarea>' +
       '</div>' +
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-about-tools">TOOLS &amp; EQUIPMENT (한 줄에 하나씩)</label>' +
-      '<textarea id="admin-about-tools" class="admin-textarea" style="min-height:100px;">' +
+      '<textarea id="admin-about-tools" class="admin-textarea" style="min-height:95px;">' +
       escapeHtml(toolsText) +
       '</textarea>' +
+      '</div>' +
+      '<div class="admin-section-divider">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">' +
+      '<span class="admin-field-label" style="margin:0;">EXPERIENCE ITEMS</span>' +
+      '<button type="button" class="btn-outline admin-btn-sm" id="admin-add-exp-btn">+ ADD EXPERIENCE</button>' +
+      '</div>' +
+      expCardsHtml +
       '</div>' +
       '</section>' +
       '</div>'
@@ -1705,6 +1901,7 @@
       '<h1 class="page-title" style="font-size:clamp(2.4rem,4.2vw,4rem);">Portfolio <span class="serif-italic">Admin.</span></h1>' +
       '</div>' +
       '<div class="admin-header-actions">' +
+      '<button type="button" class="btn-outline admin-btn-sm" id="admin-save-now-btn">SAVE CHANGES</button>' +
       '<a href="#/home" class="btn-outline admin-btn-sm">VIEW LIVE SITE <span aria-hidden="true">→</span></a>' +
       '<button type="button" class="btn-outline admin-btn-sm" id="admin-export-data-btn">EXPORT data.js <span aria-hidden="true">↓</span></button>' +
       resetControl +
@@ -1715,13 +1912,13 @@
       '<div class="admin-tabs" role="tablist">' +
       '<button type="button" class="admin-tab-btn' +
       (state.adminTab === 'media' ? ' is-active' : '') +
-      '" data-admin-tab="media">FEATURED MEDIA · 대표 사진</button>' +
+      '" data-admin-tab="media">FEATURED MEDIA &amp; COPY · 대표 사진·영상</button>' +
       '<button type="button" class="admin-tab-btn' +
       (state.adminTab === 'works' ? ' is-active' : '') +
       '" data-admin-tab="works">WORKS &amp; GALLERY · 작품 관리</button>' +
       '<button type="button" class="admin-tab-btn' +
       (state.adminTab === 'profile' ? ' is-active' : '') +
-      '" data-admin-tab="profile">CONTACT &amp; PROFILE · 연락처</button>' +
+      '" data-admin-tab="profile">PROFILE &amp; CONTACT · 소개·연락처</button>' +
       '</div>' +
       tabContent +
       '</section>'
@@ -1740,16 +1937,140 @@
     wireAdminDashboardEvents();
   }
 
-  function bindDropzoneHighlight(zone) {
-    zone.addEventListener('dragover', function (e) {
+  function processMediaUpload(target, files, plateIdx) {
+    if (!files || !files.length) return;
+
+    if (target === 'hero') {
+      if (!files[0].type || files[0].type.indexOf('image/') === 0) {
+        saveMediaBlob('hero_image', files[0]).then(function (ref) {
+          config.hero.image = ref;
+          saveOverrides();
+          refreshAdminView('메인 대표 드레스 사진이 업로드되었습니다.');
+        });
+      }
+      return;
+    }
+
+    if (target === 'profile') {
+      if (!files[0].type || files[0].type.indexOf('image/') === 0) {
+        saveMediaBlob('about_profile', files[0]).then(function (ref) {
+          config.about.profileImage = ref;
+          saveOverrides();
+          refreshAdminView('작가 프로필 사진이 업로드되었습니다.');
+        });
+      }
+      return;
+    }
+
+    if (target === 'film') {
+      saveMediaBlob('film_video', files[0]).then(function (ref) {
+        config.film.videoUrl = ref;
+        saveOverrides();
+        refreshAdminView('포트폴리오 영상이 업로드되어 16:9 플레이어에 반영되었습니다.');
+      });
+      return;
+    }
+
+    if (target === 'film-poster') {
+      saveMediaBlob('film_poster', files[0]).then(function (ref) {
+        config.film.posterUrl = ref;
+        saveOverrides();
+        refreshAdminView('영상 썸네일 이미지가 업로드되었습니다.');
+      });
+      return;
+    }
+
+    if (target === 'resume') {
+      saveMediaBlob('contact_resume', files[0]).then(function (ref) {
+        config.contact.resumeUrl = ref;
+        config.contact.resumeFileName = files[0].name || 'HanSeungyeon_Resume.pdf';
+        saveOverrides();
+        refreshAdminView('이력서 PDF가 등록되었습니다.');
+      });
+      return;
+    }
+
+    if (target === 'project-cover') {
+      var proj = projects.find(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      });
+      if (!proj) return;
+      saveMediaBlob('proj_' + proj.id + '_cover', files[0]).then(function (ref) {
+        proj.coverImage = ref;
+        saveOverrides();
+        refreshAdminView(proj.title + ' 대표 사진이 업로드되었습니다.');
+      });
+      return;
+    }
+
+    if (target === 'project-gallery') {
+      var selProj = projects.find(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      });
+      if (!selProj) return;
+      if (!Array.isArray(selProj.gallery)) selProj.gallery = [];
+      var uploadPromises = Array.prototype.map.call(files, function (file, idx) {
+        var key = 'proj_' + selProj.id + '_plate_' + Date.now() + '_' + idx;
+        return saveMediaBlob(key, file).then(function (ref) {
+          var plateNum = selProj.gallery.length + idx + 1;
+          return {
+            src: ref,
+            alt: selProj.title + ' Plate ' + plateNum,
+            orientation: 'portrait',
+            plateTitle: 'Plate ' + plateNum + ' · ' + file.name.replace(/\.[^.]+$/, ''),
+            caption: '',
+          };
+        });
+      });
+      Promise.all(uploadPromises).then(function (newPlates) {
+        selProj.gallery = selProj.gallery.concat(newPlates);
+        saveOverrides();
+        refreshAdminView(newPlates.length + '장의 갤러리 사진이 추가되었습니다.');
+      });
+      return;
+    }
+
+    if (target === 'plate-replace' && plateIdx !== undefined) {
+      var targetProj = projects.find(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      });
+      if (!targetProj || !targetProj.gallery || !targetProj.gallery[plateIdx]) return;
+      var plateKey = 'proj_' + targetProj.id + '_plate_' + Date.now();
+      saveMediaBlob(plateKey, files[0]).then(function (ref) {
+        targetProj.gallery[plateIdx].src = ref;
+        saveOverrides();
+        refreshAdminView('갤러리 사진이 교체되었습니다.');
+      });
+    }
+  }
+
+  function bindDropTarget(el, target, plateIdx) {
+    el.addEventListener('dragenter', function (e) {
       e.preventDefault();
-      zone.classList.add('is-dragover');
+      e.stopPropagation();
+      el.classList.add('is-dragover');
     });
-    zone.addEventListener('dragleave', function () {
-      zone.classList.remove('is-dragover');
+    el.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+      el.classList.add('is-dragover');
     });
-    zone.addEventListener('drop', function () {
-      zone.classList.remove('is-dragover');
+    el.addEventListener('dragleave', function (e) {
+      if (!el.contains(e.relatedTarget)) {
+        el.classList.remove('is-dragover');
+      }
+    });
+    el.addEventListener('drop', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.remove('is-dragover');
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) {
+        processMediaUpload(target, files, plateIdx);
+      }
     });
   }
 
@@ -1848,7 +2169,7 @@
       e.preventDefault();
       if (input.value.trim() === ADMIN_PASSCODE) {
         setAdminAuthenticated(true);
-        state.adminStatusMsg = '관리자 인증이 완료되었습니다. 업로드한 이미지는 브라우저에 즉시 반영됩니다.';
+        state.adminStatusMsg = '관리자 인증이 완료되었습니다. 사진·영상을 끌어다 놓거나 내용을 바로 수정할 수 있습니다.';
         renderCurrentRoute();
       } else {
         if (errorEl) {
@@ -1866,6 +2187,14 @@
       dismissBtn.addEventListener('click', function () {
         state.adminStatusMsg = '';
         refreshAdminView('');
+      });
+    }
+
+    var saveNowBtn = document.getElementById('admin-save-now-btn');
+    if (saveNowBtn) {
+      saveNowBtn.addEventListener('click', function () {
+        saveOverrides();
+        refreshAdminView('모든 수정 사항이 저장되어 사이트에 즉시 반영되었습니다.');
       });
     }
 
@@ -1925,76 +2254,22 @@
       });
     });
 
-    // Dropzone visual cues
-    document.querySelectorAll('.admin-dropzone').forEach(bindDropzoneHighlight);
+    // Bind full Drag & Drop on every preview box and dropzone
+    document.querySelectorAll('[data-drop-target]').forEach(function (el) {
+      var target = el.getAttribute('data-drop-target');
+      bindDropTarget(el, target);
+    });
 
-    // Media tab uploads
+    document.querySelectorAll('[data-drop-plate]').forEach(function (el) {
+      var idx = parseInt(el.getAttribute('data-drop-plate') || '0', 10);
+      bindDropTarget(el, 'plate-replace', idx);
+    });
+
+    // File input selections
     document.querySelectorAll('[data-file-target]').forEach(function (input) {
       input.addEventListener('change', function () {
         var target = input.getAttribute('data-file-target');
-        var files = input.files;
-        if (!files || !files.length) return;
-
-        if (target === 'hero') {
-          saveMediaBlob('hero_image', files[0]).then(function (ref) {
-            config.hero.image = ref;
-            saveOverrides();
-            refreshAdminView('메인 대표 드레스 사진이 업로드되었습니다.');
-          });
-        } else if (target === 'profile') {
-          saveMediaBlob('about_profile', files[0]).then(function (ref) {
-            config.about.profileImage = ref;
-            saveOverrides();
-            refreshAdminView('작가 프로필 사진이 업로드되었습니다.');
-          });
-        } else if (target === 'film') {
-          saveMediaBlob('film_video', files[0]).then(function (ref) {
-            config.film.videoUrl = ref;
-            saveOverrides();
-            refreshAdminView('포트폴리오 영상이 업로드되었습니다.');
-          });
-        } else if (target === 'resume') {
-          saveMediaBlob('contact_resume', files[0]).then(function (ref) {
-            config.contact.resumeUrl = ref;
-            config.contact.resumeFileName = files[0].name || 'HanSeungyeon_Resume.pdf';
-            saveOverrides();
-            refreshAdminView('이력서 PDF가 등록되었습니다.');
-          });
-        } else if (target === 'project-cover') {
-          var proj = projects.find(function (p) {
-            return p.id === state.adminSelectedProjectId;
-          });
-          if (!proj) return;
-          saveMediaBlob('proj_' + proj.id + '_cover', files[0]).then(function (ref) {
-            proj.coverImage = ref;
-            saveOverrides();
-            refreshAdminView(proj.title + ' 대표 사진이 업로드되었습니다.');
-          });
-        } else if (target === 'project-gallery') {
-          var selProj = projects.find(function (p) {
-            return p.id === state.adminSelectedProjectId;
-          });
-          if (!selProj) return;
-          if (!Array.isArray(selProj.gallery)) selProj.gallery = [];
-          var uploadPromises = Array.prototype.map.call(files, function (file, idx) {
-            var key = 'proj_' + selProj.id + '_plate_' + Date.now() + '_' + idx;
-            return saveMediaBlob(key, file).then(function (ref) {
-              var plateNum = selProj.gallery.length + idx + 1;
-              return {
-                src: ref,
-                alt: selProj.title + ' Plate ' + plateNum,
-                orientation: 'portrait',
-                plateTitle: 'Plate ' + plateNum + ' · ' + file.name.replace(/\.[^.]+$/, ''),
-                caption: '',
-              };
-            });
-          });
-          Promise.all(uploadPromises).then(function (newPlates) {
-            selProj.gallery = selProj.gallery.concat(newPlates);
-            saveOverrides();
-            refreshAdminView(newPlates.length + '장의 갤러리 사진이 추가되었습니다.');
-          });
-        }
+        processMediaUpload(target, input.files);
       });
     });
 
@@ -2020,12 +2295,14 @@
           hero: 'hero_image',
           profile: 'about_profile',
           film: 'film_video',
+          'film-poster': 'film_poster',
           resume: 'contact_resume',
         };
         deleteMediaBlob(keyMap[target]).then(function () {
           if (target === 'hero') config.hero.image = '';
           if (target === 'profile') config.about.profileImage = '';
           if (target === 'film') config.film.videoUrl = '';
+          if (target === 'film-poster') config.film.posterUrl = '';
           if (target === 'resume') config.contact.resumeUrl = '';
           saveOverrides();
           refreshAdminView('등록된 파일이 제거되었습니다.');
@@ -2033,12 +2310,45 @@
       });
     });
 
-    // Works tab: select project
+    // Hero & Film text direct editing (live save on input)
+    document.querySelectorAll('[data-hero-field]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var field = el.getAttribute('data-hero-field');
+        if (!config.hero) config.hero = {};
+        config.hero[field] = el.value;
+        saveOverrides();
+      });
+    });
+
+    document.querySelectorAll('[data-film-field]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var field = el.getAttribute('data-film-field');
+        if (!config.film) config.film = {};
+        config.film[field] = el.value;
+        saveOverrides();
+      });
+    });
+
+    // Works tab: select & reorder projects
     document.querySelectorAll('[data-select-project]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.adminSelectedProjectId = btn.getAttribute('data-select-project');
         state.confirmDeleteProjectId = '';
         refreshAdminView();
+      });
+    });
+
+    document.querySelectorAll('[data-move-project]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-move-project') || '0', 10);
+        var dir = parseInt(btn.getAttribute('data-dir') || '0', 10);
+        var nextIdx = idx + dir;
+        if (nextIdx < 0 || nextIdx >= projects.length) return;
+        var temp = projects[idx];
+        projects[idx] = projects[nextIdx];
+        projects[nextIdx] = temp;
+        saveOverrides();
+        refreshAdminView('작품 표시 순서가 변경되었습니다.');
       });
     });
 
@@ -2132,18 +2442,24 @@
       }
 
       document.querySelectorAll('[data-proj-field]').forEach(function (el) {
-        el.addEventListener('change', function () {
+        var evtName = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(evtName, function () {
           var field = el.getAttribute('data-proj-field');
           selectedProj[field] = el.value;
           saveOverrides();
-          if (field === 'title' || field === 'number' || field === 'category') {
-            refreshAdminView('작품 정보가 저장되었습니다.');
-          }
         });
+        if (el.tagName !== 'SELECT') {
+          el.addEventListener('change', function () {
+            var field = el.getAttribute('data-proj-field');
+            if (field === 'title' || field === 'number' || field === 'category') {
+              refreshAdminView('작품 정보가 저장되었습니다.');
+            }
+          });
+        }
       });
 
       document.querySelectorAll('[data-detail-field]').forEach(function (el) {
-        el.addEventListener('change', function () {
+        el.addEventListener('input', function () {
           var field = el.getAttribute('data-detail-field');
           if (!selectedProj.details) selectedProj.details = {};
           selectedProj.details[field] = el.value;
@@ -2153,7 +2469,8 @@
 
       // Gallery plate editing
       document.querySelectorAll('[data-plate-field]').forEach(function (el) {
-        el.addEventListener('change', function () {
+        var evtName = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(evtName, function () {
           var idx = parseInt(el.getAttribute('data-plate-idx') || '0', 10);
           var field = el.getAttribute('data-plate-field');
           if (selectedProj.gallery && selectedProj.gallery[idx]) {
@@ -2177,14 +2494,7 @@
       document.querySelectorAll('[data-replace-plate]').forEach(function (input) {
         input.addEventListener('change', function () {
           var idx = parseInt(input.getAttribute('data-replace-plate') || '0', 10);
-          var files = input.files;
-          if (!files || !files.length || !selectedProj.gallery || !selectedProj.gallery[idx]) return;
-          var key = 'proj_' + selectedProj.id + '_plate_' + Date.now();
-          saveMediaBlob(key, files[0]).then(function (ref) {
-            selectedProj.gallery[idx].src = ref;
-            saveOverrides();
-            refreshAdminView('갤러리 사진이 교체되었습니다.');
-          });
+          processMediaUpload('plate-replace', input.files, idx);
         });
       });
 
@@ -2224,19 +2534,38 @@
       });
     }
 
-    // Contact & Profile tab
+    // Contact & Profile tab (live input save)
     document.querySelectorAll('[data-contact-field]').forEach(function (el) {
-      el.addEventListener('change', function () {
+      el.addEventListener('input', function () {
         var field = el.getAttribute('data-contact-field');
         if (!config.contact) config.contact = {};
-        config.contact[field] = el.value.trim();
+        config.contact[field] = el.value;
+        saveOverrides();
+      });
+    });
+
+    document.querySelectorAll('[data-about-field]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var field = el.getAttribute('data-about-field');
+        if (!config.about) config.about = {};
+        config.about[field] = el.value;
+        saveOverrides();
+      });
+    });
+
+    document.querySelectorAll('[data-edu-field]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var field = el.getAttribute('data-edu-field');
+        if (!config.about) config.about = {};
+        if (!config.about.education) config.about.education = {};
+        config.about.education[field] = el.value;
         saveOverrides();
       });
     });
 
     var bioInput = document.getElementById('admin-about-bio');
     if (bioInput) {
-      bioInput.addEventListener('change', function () {
+      bioInput.addEventListener('input', function () {
         config.about.bioParagraphs = bioInput.value
           .split('\n')
           .map(function (line) {
@@ -2249,7 +2578,7 @@
 
     var skillsInput = document.getElementById('admin-about-skills');
     if (skillsInput) {
-      skillsInput.addEventListener('change', function () {
+      skillsInput.addEventListener('input', function () {
         config.about.skills = skillsInput.value
           .split('\n')
           .map(function (line) {
@@ -2262,7 +2591,7 @@
 
     var toolsInput = document.getElementById('admin-about-tools');
     if (toolsInput) {
-      toolsInput.addEventListener('change', function () {
+      toolsInput.addEventListener('input', function () {
         config.about.equipment = toolsInput.value
           .split('\n')
           .map(function (line) {
@@ -2272,6 +2601,43 @@
         saveOverrides();
       });
     }
+
+    // Experiences add / edit / remove
+    var addExpBtn = document.getElementById('admin-add-exp-btn');
+    if (addExpBtn) {
+      addExpBtn.addEventListener('click', function () {
+        if (!config.about) config.about = {};
+        if (!Array.isArray(config.about.experiences)) config.about.experiences = [];
+        config.about.experiences.push({
+          title: 'New Experience',
+          subtitle: 'Photography · Lighting',
+          description: '경험 내용을 입력해 주세요.',
+        });
+        saveOverrides();
+        refreshAdminView('새 경력 항목이 추가되었습니다.');
+      });
+    }
+
+    document.querySelectorAll('[data-exp-field]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var idx = parseInt(el.getAttribute('data-exp-idx') || '0', 10);
+        var field = el.getAttribute('data-exp-field');
+        if (config.about && config.about.experiences && config.about.experiences[idx]) {
+          config.about.experiences[idx][field] = el.value;
+          saveOverrides();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-remove-exp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-remove-exp') || '0', 10);
+        if (!config.about || !Array.isArray(config.about.experiences)) return;
+        config.about.experiences.splice(idx, 1);
+        saveOverrides();
+        refreshAdminView('경력 항목이 삭제되었습니다.');
+      });
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -2772,6 +3138,18 @@
     initAdminModalEvents();
     initLightboxEvents();
     window.addEventListener('hashchange', renderCurrentRoute);
+
+    // Prevent browser from opening dragged files when dropping near upload zones
+    document.addEventListener('dragover', function (e) {
+      if (parseRoute().name === 'admin') {
+        e.preventDefault();
+      }
+    });
+    document.addEventListener('drop', function (e) {
+      if (parseRoute().name === 'admin') {
+        e.preventDefault();
+      }
+    });
 
     loadAllMediaBlobs().then(function () {
       renderCurrentRoute();

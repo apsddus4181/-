@@ -1813,6 +1813,7 @@ a.contact-value:hover {
 
 /* Upload Dropzone & Preview */
 .admin-preview-box {
+  position: relative;
   width: 100%;
   aspect-ratio: 4 / 3;
   background-color: var(--bg-secondary);
@@ -1822,6 +1823,7 @@ a.contact-value:hover {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: border-color 200ms ease, opacity 200ms ease;
 }
 
 .admin-preview-box--portrait {
@@ -1834,6 +1836,47 @@ a.contact-value:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.admin-preview-box.is-dragover,
+.admin-plate-thumb.is-dragover,
+.admin-plate-card.is-dragover {
+  border-color: var(--text-main);
+  outline: 1px dashed var(--text-main);
+  outline-offset: -4px;
+}
+
+.admin-preview-box.is-dragover::after,
+.admin-plate-thumb.is-dragover::after {
+  content: 'DROP TO UPLOAD';
+  position: absolute;
+  inset: 0;
+  background-color: rgba(48, 45, 41, 0.72);
+  color: #EEEDE7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.24em;
+  pointer-events: none;
+}
+
+.admin-plate-thumb {
+  position: relative;
+}
+
+.admin-section-divider {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-line);
+}
+
+.admin-exp-card {
+  padding: 1.25rem;
+  border: 1px solid var(--border-line);
+  background-color: var(--bg-secondary);
+  margin-bottom: 1rem;
 }
 
 .admin-dropzone {
