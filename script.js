@@ -335,6 +335,20 @@
     return (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
   }
 
+  function getPlateImages(plate) {
+    if (!plate) return [];
+    if (Array.isArray(plate.images) && plate.images.length) {
+      return plate.images.filter(Boolean);
+    }
+    return plate.src ? [plate.src] : [];
+  }
+
+  function setPlateImages(plate, images) {
+    var list = Array.isArray(images) ? images.filter(Boolean) : [];
+    plate.images = list;
+    plate.src = list.length ? list[0] : '';
+  }
+
   function renderArchivalPlate(title, subtitle) {
     return (
       '<div class="archival-plate">' +
@@ -506,14 +520,19 @@
         }
         if (Array.isArray(project.gallery)) {
           project.gallery.forEach(function (plate, pIdx) {
-            var pSrc = resolveMediaSrc(plate && plate.src);
-            if (pSrc && !seenSrc[pSrc]) {
-              seenSrc[pSrc] = true;
-              slideImages.push({
-                src: pSrc,
-                alt: (plate && plate.alt) || project.title + ' ' + (pIdx + 1),
-              });
-            }
+            var pImages = getPlateImages(plate);
+            pImages.forEach(function (rawSrc, iIdx) {
+              var pSrc = resolveMediaSrc(rawSrc);
+              if (pSrc && !seenSrc[pSrc]) {
+                seenSrc[pSrc] = true;
+                slideImages.push({
+                  src: pSrc,
+                  alt:
+                    (plate && plate.alt) ||
+                    project.title + ' ' + (pIdx + 1) + '-' + (iIdx + 1),
+                });
+              }
+            });
           });
         }
 
@@ -996,13 +1015,31 @@
         caption: project.description || project.subtitle || '',
       },
     ];
-    gallery.forEach(function (item) {
-      slides.push({
-        src: resolveMediaSrc(item.src),
-        alt: item.alt || project.title,
-        title: item.plateTitle || project.title,
-        caption: item.caption || '',
-      });
+    var plateStartSlideIdx = [];
+    gallery.forEach(function (item, gIdx) {
+      plateStartSlideIdx.push(slides.length);
+      var itemImgs = getPlateImages(item);
+      if (itemImgs.length) {
+        itemImgs.forEach(function (rawImg, iIdx) {
+          slides.push({
+            src: resolveMediaSrc(rawImg),
+            alt:
+              (item.alt || project.title) +
+              (itemImgs.length > 1 ? ' (' + (iIdx + 1) + '/' + itemImgs.length + ')' : ''),
+            title:
+              (item.plateTitle || project.title + ' Plate ' + (gIdx + 1)) +
+              (itemImgs.length > 1 ? ' · ' + (iIdx + 1) + '/' + itemImgs.length : ''),
+            caption: item.caption || '',
+          });
+        });
+      } else {
+        slides.push({
+          src: '',
+          alt: item.alt || project.title,
+          title: item.plateTitle || project.title,
+          caption: item.caption || '',
+        });
+      }
     });
     state.lightboxSlides = slides;
 
@@ -1035,40 +1072,151 @@
       ],
     ];
 
+    function buildFrameMediaHtml(plate, idx, frameClass) {
+      var orientation = plate.orientation || 'portrait';
+      var startIdx = plateStartSlideIdx[idx] || 0;
+      var rawImages = getPlateImages(plate);
+      var resolvedImages = rawImages
+        .map(function (rawSrc, iIdx) {
+          return {
+            src: resolveMediaSrc(rawSrc),
+            alt: (plate.alt || project.title) + (rawImages.length > 1 ? ' ' + (iIdx + 1) : ''),
+            slideIdx: startIdx + iIdx,
+          };
+        })
+        .filter(function (entry) {
+          return Boolean(entry.src);
+        });
+
+      var captionTitle =
+        (plate.plateTitle || (orientation === 'wide' ? 'Wide Editorial Spread' : 'Plate ' + (idx + 1))) +
+        (resolvedImages.length > 1 ? ' · ' + resolvedImages.length + ' PHOTOS' : '');
+
+      var captionBar =
+        '<div class="plate-caption-bar">' +
+        '<span class="plate-caption-title">' +
+        escapeHtml(captionTitle) +
+        '</span>' +
+        '<span class="plate-caption-hint">Click to enlarge</span>' +
+        '</div>';
+
+      if (resolvedImages.length > 1 && plate.frameMode === 'slide') {
+        var slideshowHtml =
+          '<div class="work-slideshow" data-work-slideshow>' +
+          resolvedImages
+            .map(function (img, sIdx) {
+              return (
+                '<img src="' +
+                escapeHtml(img.src) +
+                '" alt="' +
+                escapeHtml(img.alt) +
+                '" class="work-slide-img' +
+                (sIdx === 0 ? ' is-active' : '') +
+                '" loading="' +
+                (sIdx === 0 ? 'eager' : 'lazy') +
+                '" />'
+              );
+            })
+            .join('') +
+          '<div class="work-slide-dots" aria-hidden="true">' +
+          resolvedImages
+            .map(function (_img, sIdx) {
+              return (
+                '<span class="work-slide-dot' + (sIdx === 0 ? ' is-active' : '') + '"></span>'
+              );
+            })
+            .join('') +
+          '</div>' +
+          '</div>';
+
+        return (
+          '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
+          startIdx +
+          '" aria-label="Open full-screen viewer for ' +
+          escapeHtml(plate.plateTitle || project.title) +
+          '">' +
+          '<div class="spread-frame ' +
+          frameClass +
+          '">' +
+          slideshowHtml +
+          '</div>' +
+          captionBar +
+          '</button>'
+        );
+      }
+
+      if (resolvedImages.length > 1) {
+        var countAttr =
+          resolvedImages.length === 2 ? '2' : resolvedImages.length === 3 ? '3' : '4';
+        var gridCells = resolvedImages
+          .map(function (img, iIdx) {
+            return (
+              '<button type="button" class="spread-multi-cell" data-lightbox-index="' +
+              img.slideIdx +
+              '" aria-label="Open photo ' +
+              (iIdx + 1) +
+              ' of ' +
+              escapeHtml(plate.plateTitle || project.title) +
+              ' in full-screen viewer">' +
+              '<img src="' +
+              escapeHtml(img.src) +
+              '" alt="' +
+              escapeHtml(img.alt) +
+              '" loading="lazy" />' +
+              '</button>'
+            );
+          })
+          .join('');
+
+        return (
+          '<div class="spread-multi-wrap">' +
+          '<div class="spread-multi-grid spread-multi-grid--' +
+          countAttr +
+          ' spread-multi-grid--' +
+          orientation +
+          '">' +
+          gridCells +
+          '</div>' +
+          captionBar +
+          '</div>'
+        );
+      }
+
+      var singleVisual = resolvedImages.length === 1
+        ? '<img src="' +
+          escapeHtml(resolvedImages[0].src) +
+          '" alt="' +
+          escapeHtml(resolvedImages[0].alt) +
+          '" loading="lazy" />'
+        : renderArchivalPlate(
+            plate.plateTitle || 'Archival Plate ' + (idx + 1),
+            orientation.toUpperCase() + ' FORMAT'
+          );
+
+      return (
+        '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
+        startIdx +
+        '" aria-label="Open full-screen viewer for ' +
+        escapeHtml(plate.plateTitle || project.title) +
+        '">' +
+        '<div class="spread-frame ' +
+        frameClass +
+        '">' +
+        singleVisual +
+        '</div>' +
+        captionBar +
+        '</button>'
+      );
+    }
+
     var spreadsHtml = gallery
       .map(function (plate, idx) {
-        var slideIdx = idx + 1;
         var orientation = plate.orientation || 'portrait';
-        var plateSrc = resolveMediaSrc(plate.src);
-        var plateVisual = plateSrc
-          ? '<img src="' +
-            escapeHtml(plateSrc) +
-            '" alt="' +
-            escapeHtml(plate.alt || project.title) +
-            '" loading="lazy" />'
-          : renderArchivalPlate(
-              plate.plateTitle || 'Archival Plate ' + (idx + 1),
-              orientation.toUpperCase() + ' FORMAT'
-            );
 
         if (orientation === 'wide') {
           return (
             '<div class="detail-wide-spread reveal-fade">' +
-            '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
-            slideIdx +
-            '" aria-label="Open full-screen viewer for ' +
-            escapeHtml(plate.plateTitle || project.title) +
-            '">' +
-            '<div class="spread-frame spread-frame--wide">' +
-            plateVisual +
-            '</div>' +
-            '<div class="plate-caption-bar">' +
-            '<span class="plate-caption-title">' +
-            escapeHtml(plate.plateTitle || 'Wide Editorial Spread') +
-            '</span>' +
-            '<span class="plate-caption-hint">Click to enlarge</span>' +
-            '</div>' +
-            '</button>' +
+            buildFrameMediaHtml(plate, idx, 'spread-frame--wide') +
             (plate.caption
               ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
               : '') +
@@ -1101,23 +1249,7 @@
         if (hideCraftNotes) {
           return (
             '<div class="detail-wide-spread reveal-fade">' +
-            '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
-            slideIdx +
-            '" aria-label="Open full-screen viewer for ' +
-            escapeHtml(plate.plateTitle || project.title) +
-            '">' +
-            '<div class="spread-frame ' +
-            frameModifier +
-            '">' +
-            plateVisual +
-            '</div>' +
-            '<div class="plate-caption-bar">' +
-            '<span class="plate-caption-title">' +
-            escapeHtml(plate.plateTitle || 'Plate ' + (idx + 1)) +
-            '</span>' +
-            '<span class="plate-caption-hint">Click to enlarge</span>' +
-            '</div>' +
-            '</button>' +
+            buildFrameMediaHtml(plate, idx, frameModifier) +
             (plate.caption
               ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
               : '') +
@@ -1132,23 +1264,7 @@
           '<div class="detail-zigzag-media ' +
           (isReversed ? 'reveal-from-right' : 'reveal-from-left') +
           '">' +
-          '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
-          slideIdx +
-          '" aria-label="Open full-screen viewer for ' +
-          escapeHtml(plate.plateTitle || project.title) +
-          '">' +
-          '<div class="spread-frame ' +
-          frameModifier +
-          '">' +
-          plateVisual +
-          '</div>' +
-          '<div class="plate-caption-bar">' +
-          '<span class="plate-caption-title">' +
-          escapeHtml(plate.plateTitle || 'Plate ' + (idx + 1)) +
-          '</span>' +
-          '<span class="plate-caption-hint">Click to enlarge</span>' +
-          '</div>' +
-          '</button>' +
+          buildFrameMediaHtml(plate, idx, frameModifier) +
           (plate.caption
             ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
             : '') +
@@ -1503,27 +1619,79 @@
     var platesHtml = gallery.length
       ? gallery
           .map(function (plate, idx) {
-            var pSrc = resolveMediaSrc(plate.src);
+            var plateImages = getPlateImages(plate);
+            var thumbsHtml = plateImages.length
+              ? '<div class="admin-plate-thumbs-grid">' +
+                plateImages
+                  .map(function (rawSrc, imgIdx) {
+                    var resolved = resolveMediaSrc(rawSrc);
+                    return (
+                      '<div class="admin-plate-thumb-item">' +
+                      '<div class="admin-plate-thumb">' +
+                      (resolved
+                        ? '<img src="' +
+                          escapeHtml(resolved) +
+                          '" alt="프레임 사진 ' +
+                          (imgIdx + 1) +
+                          '" />'
+                        : renderArchivalPlate('사진 없음', '#' + (imgIdx + 1))) +
+                      '</div>' +
+                      '<div class="admin-plate-thumb-actions">' +
+                      '<button type="button" class="admin-mini-btn" data-move-plate-img="' +
+                      idx +
+                      '" data-img-idx="' +
+                      imgIdx +
+                      '" data-dir="-1"' +
+                      (imgIdx === 0 ? ' disabled' : '') +
+                      ' aria-label="이전 순서">←</button>' +
+                      '<label class="admin-mini-btn" style="cursor:pointer;" title="이 사진 교체">교체' +
+                      '<input type="file" accept="image/*" data-replace-plate-img="' +
+                      idx +
+                      '" data-img-idx="' +
+                      imgIdx +
+                      '" style="display:none;" />' +
+                      '</label>' +
+                      '<button type="button" class="admin-mini-btn" data-move-plate-img="' +
+                      idx +
+                      '" data-img-idx="' +
+                      imgIdx +
+                      '" data-dir="1"' +
+                      (imgIdx === plateImages.length - 1 ? ' disabled' : '') +
+                      ' aria-label="다음 순서">→</button>' +
+                      '<button type="button" class="admin-mini-btn admin-mini-btn--danger" data-remove-plate-img="' +
+                      idx +
+                      '" data-img-idx="' +
+                      imgIdx +
+                      '" aria-label="이 사진 삭제">×</button>' +
+                      '</div>' +
+                      '</div>'
+                    );
+                  })
+                  .join('') +
+                '</div>'
+              : '<div class="admin-plate-thumb">' +
+                renderArchivalPlate('사진 끌어다 놓기', 'FRAME ' + (idx + 1)) +
+                '</div>';
+
             return (
-              '<div class="admin-plate-card" data-plate-idx="' +
+              '<div class="admin-plate-card admin-plate-card--multi" data-plate-idx="' +
               idx +
               '" data-drop-plate="' +
               idx +
               '">' +
-              '<div>' +
-              '<div class="admin-plate-thumb" data-drop-plate="' +
+              '<div class="admin-plate-media-col">' +
+              '<p class="admin-field-label" style="margin-bottom:0.5rem;">프레임 사진 (' +
+              plateImages.length +
+              '장)</p>' +
+              thumbsHtml +
+              '<div class="admin-dropzone admin-dropzone--compact" data-drop-plate="' +
               idx +
-              '">' +
-              (pSrc
-                ? '<img src="' + escapeHtml(pSrc) + '" alt="상세 사진 미리보기" />'
-                : renderArchivalPlate('사진 끌어다 놓기', 'PLATE ' + (idx + 1))) +
-              '</div>' +
-              '<div class="admin-action-strip">' +
-              '<label class="text-link-arrow" style="cursor:pointer;">사진 교체' +
-              '<input type="file" accept="image/*" data-replace-plate="' +
+              '" style="margin-top:0.85rem;">' +
+              '<input type="file" accept="image/*" multiple data-add-plate-images="' +
               idx +
-              '" style="display:none;" />' +
-              '</label>' +
+              '" aria-label="이 프레임에 사진 여러 장 추가" />' +
+              '<p class="admin-dropzone-text">+ 이 프레임에 사진 추가</p>' +
+              '<p class="admin-dropzone-hint">여러 장 선택 또는 끌어다 놓기</p>' +
               '</div>' +
               '</div>' +
               '<div>' +
@@ -1554,6 +1722,19 @@
               '</div>' +
               '</div>' +
               '<div class="admin-field-row">' +
+              '<label class="admin-field-label">프레임 표시 방식 (2장 이상일 때)</label>' +
+              '<select class="admin-select" data-plate-field="frameMode" data-plate-idx="' +
+              idx +
+              '">' +
+              '<option value="grid"' +
+              (plate.frameMode !== 'slide' ? ' selected' : '') +
+              '>나란히 보기 (한 프레임에 분할 배치)</option>' +
+              '<option value="slide"' +
+              (plate.frameMode === 'slide' ? ' selected' : '') +
+              '>슬라이드 보기 (5초 자동 전환)</option>' +
+              '</select>' +
+              '</div>' +
+              '<div class="admin-field-row">' +
               '<label class="admin-field-label">사진 아래 설명 (Caption)</label>' +
               '<input type="text" class="admin-input" data-plate-field="caption" data-plate-idx="' +
               idx +
@@ -1562,34 +1743,37 @@
               '" />' +
               '</div>' +
               '<div class="admin-field-row">' +
-              '<label class="admin-field-label">또는 이미지 파일 경로 (assets/images/projects/...)</label>' +
-              '<input type="text" class="admin-input" data-plate-path="' +
+              '<label class="admin-field-label">파일 경로로 사진 추가 (assets/images/projects/...)</label>' +
+              '<div class="admin-path-add-row">' +
+              '<input type="text" class="admin-input" data-plate-path-input="' +
               idx +
-              '" value="' +
-              escapeHtml(isIdbRef(plate.src) ? '' : plate.src || '') +
               '" placeholder="assets/images/projects/photo.jpg" />' +
+              '<button type="button" class="btn-outline admin-btn-sm" data-plate-path-add="' +
+              idx +
+              '">추가</button>' +
+              '</div>' +
               '</div>' +
               '<div class="admin-action-strip">' +
               '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" data-move-plate="' +
               idx +
               '" data-dir="-1"' +
               (idx === 0 ? ' disabled' : '') +
-              '>↑ 위로</button>' +
+              '>↑ 프레임 위로</button>' +
               '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" data-move-plate="' +
               idx +
               '" data-dir="1"' +
               (idx === gallery.length - 1 ? ' disabled' : '') +
-              '>↓ 아래로</button>' +
+              '>↓ 프레임 아래로</button>' +
               '<button type="button" class="admin-danger-link" data-remove-plate="' +
               idx +
-              '">사진 삭제</button>' +
+              '">프레임 삭제</button>' +
               '</div>' +
               '</div>' +
               '</div>'
             );
           })
           .join('')
-      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 페이지 갤러리 사진이 없습니다. 위 영역에 사진을 끌어다 놓아 추가할 수 있습니다.</p>';
+      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 페이지 갤러리 프레임이 없습니다. 위 영역에 사진을 끌어다 놓아 새 프레임을 추가할 수 있습니다.</p>';
 
     var deleteProjectControl =
       state.confirmDeleteProjectId === selected.id
@@ -2080,7 +2264,7 @@
     wireAdminDashboardEvents();
   }
 
-  function processMediaUpload(target, files, plateIdx) {
+  function processMediaUpload(target, files, plateIdx, imgIdx) {
     if (!files || !files.length) return;
 
     if (target === 'hero') {
@@ -2158,6 +2342,8 @@
           var plateNum = selProj.gallery.length + idx + 1;
           return {
             src: ref,
+            images: [ref],
+            frameMode: 'grid',
             alt: selProj.title + ' Plate ' + plateNum,
             orientation: 'portrait',
             plateTitle: 'Plate ' + plateNum + ' · ' + file.name.replace(/\.[^.]+$/, ''),
@@ -2168,21 +2354,50 @@
       Promise.all(uploadPromises).then(function (newPlates) {
         selProj.gallery = selProj.gallery.concat(newPlates);
         saveOverrides();
-        refreshAdminView(newPlates.length + '장의 갤러리 사진이 추가되었습니다.');
+        refreshAdminView(newPlates.length + '개의 갤러리 프레임이 추가되었습니다.');
       });
       return;
     }
 
-    if (target === 'plate-replace' && plateIdx !== undefined) {
+    if (target === 'plate-add-images' && plateIdx !== undefined) {
+      var addProj = projects.find(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      });
+      if (!addProj || !addProj.gallery || !addProj.gallery[plateIdx]) return;
+      var targetPlate = addProj.gallery[plateIdx];
+      var existing = getPlateImages(targetPlate);
+      var addPromises = Array.prototype.map.call(files, function (file, idx) {
+        var key = 'proj_' + addProj.id + '_plate_' + Date.now() + '_' + idx;
+        return saveMediaBlob(key, file);
+      });
+      Promise.all(addPromises).then(function (refs) {
+        setPlateImages(targetPlate, existing.concat(refs));
+        saveOverrides();
+        refreshAdminView(
+          '프레임에 사진 ' + refs.length + '장이 추가되었습니다. (총 ' + targetPlate.images.length + '장)'
+        );
+      });
+      return;
+    }
+
+    if (target === 'plate-replace-img' && plateIdx !== undefined && imgIdx !== undefined) {
       var targetProj = projects.find(function (p) {
         return p.id === state.adminSelectedProjectId;
       });
       if (!targetProj || !targetProj.gallery || !targetProj.gallery[plateIdx]) return;
+      var plateObj = targetProj.gallery[plateIdx];
+      var currentImgs = getPlateImages(plateObj);
+      if (imgIdx < 0 || imgIdx >= currentImgs.length) return;
       var plateKey = 'proj_' + targetProj.id + '_plate_' + Date.now();
       saveMediaBlob(plateKey, files[0]).then(function (ref) {
-        targetProj.gallery[plateIdx].src = ref;
-        saveOverrides();
-        refreshAdminView('갤러리 사진이 교체되었습니다.');
+        var oldRef = currentImgs[imgIdx];
+        currentImgs[imgIdx] = ref;
+        setPlateImages(plateObj, currentImgs);
+        var cleanup = isIdbRef(oldRef) ? deleteMediaBlob(oldRef.slice(6)) : Promise.resolve();
+        cleanup.then(function () {
+          saveOverrides();
+          refreshAdminView('프레임 안의 사진이 교체되었습니다.');
+        });
       });
     }
   }
@@ -2317,7 +2532,7 @@
 
     document.querySelectorAll('[data-drop-plate]').forEach(function (el) {
       var idx = parseInt(el.getAttribute('data-drop-plate') || '0', 10);
-      bindDropTarget(el, 'plate-replace', idx);
+      bindDropTarget(el, 'plate-add-images', idx);
     });
 
     // File input selections
@@ -2535,21 +2750,70 @@
         });
       });
 
-      document.querySelectorAll('[data-plate-path]').forEach(function (el) {
-        el.addEventListener('change', function () {
-          var idx = parseInt(el.getAttribute('data-plate-path') || '0', 10);
-          if (selectedProj.gallery && selectedProj.gallery[idx]) {
-            selectedProj.gallery[idx].src = el.value.trim();
-            saveOverrides();
-            refreshAdminView('플레이트 이미지 경로가 업데이트되었습니다.');
-          }
+      document.querySelectorAll('[data-add-plate-images]').forEach(function (input) {
+        input.addEventListener('change', function () {
+          var idx = parseInt(input.getAttribute('data-add-plate-images') || '0', 10);
+          processMediaUpload('plate-add-images', input.files, idx);
         });
       });
 
-      document.querySelectorAll('[data-replace-plate]').forEach(function (input) {
+      document.querySelectorAll('[data-replace-plate-img]').forEach(function (input) {
         input.addEventListener('change', function () {
-          var idx = parseInt(input.getAttribute('data-replace-plate') || '0', 10);
-          processMediaUpload('plate-replace', input.files, idx);
+          var idx = parseInt(input.getAttribute('data-replace-plate-img') || '0', 10);
+          var imgIdx = parseInt(input.getAttribute('data-img-idx') || '0', 10);
+          processMediaUpload('plate-replace-img', input.files, idx, imgIdx);
+        });
+      });
+
+      document.querySelectorAll('[data-move-plate-img]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-move-plate-img') || '0', 10);
+          var imgIdx = parseInt(btn.getAttribute('data-img-idx') || '0', 10);
+          var dir = parseInt(btn.getAttribute('data-dir') || '0', 10);
+          if (!selectedProj.gallery || !selectedProj.gallery[idx]) return;
+          var imgs = getPlateImages(selectedProj.gallery[idx]);
+          var nextIdx = imgIdx + dir;
+          if (nextIdx < 0 || nextIdx >= imgs.length) return;
+          var tmp = imgs[imgIdx];
+          imgs[imgIdx] = imgs[nextIdx];
+          imgs[nextIdx] = tmp;
+          setPlateImages(selectedProj.gallery[idx], imgs);
+          saveOverrides();
+          refreshAdminView('프레임 내 사진 순서가 변경되었습니다.');
+        });
+      });
+
+      document.querySelectorAll('[data-remove-plate-img]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-remove-plate-img') || '0', 10);
+          var imgIdx = parseInt(btn.getAttribute('data-img-idx') || '0', 10);
+          if (!selectedProj.gallery || !selectedProj.gallery[idx]) return;
+          var imgs = getPlateImages(selectedProj.gallery[idx]);
+          if (imgIdx < 0 || imgIdx >= imgs.length) return;
+          var removedRef = imgs.splice(imgIdx, 1)[0];
+          setPlateImages(selectedProj.gallery[idx], imgs);
+          var cleanup = isIdbRef(removedRef)
+            ? deleteMediaBlob(removedRef.slice(6))
+            : Promise.resolve();
+          cleanup.then(function () {
+            saveOverrides();
+            refreshAdminView('프레임에서 사진이 삭제되었습니다.');
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-plate-path-add]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-plate-path-add') || '0', 10);
+          var input = document.querySelector('[data-plate-path-input="' + idx + '"]');
+          if (!input || !selectedProj.gallery || !selectedProj.gallery[idx]) return;
+          var val = input.value.trim();
+          if (!val) return;
+          var imgs = getPlateImages(selectedProj.gallery[idx]);
+          imgs.push(val);
+          setPlateImages(selectedProj.gallery[idx], imgs);
+          saveOverrides();
+          refreshAdminView('프레임에 이미지 경로가 추가되었습니다.');
         });
       });
 
@@ -2569,7 +2833,7 @@
           selectedProj.gallery[idx] = selectedProj.gallery[nextIdx];
           selectedProj.gallery[nextIdx] = temp;
           saveOverrides();
-          refreshAdminView('사진 순서가 변경되었습니다.');
+          refreshAdminView('프레임 순서가 변경되었습니다.');
         });
       });
 
@@ -2578,12 +2842,15 @@
           var idx = parseInt(btn.getAttribute('data-remove-plate') || '0', 10);
           if (!selectedProj.gallery || !selectedProj.gallery[idx]) return;
           var removed = selectedProj.gallery.splice(idx, 1)[0];
-          var cleanup = isIdbRef(removed.src)
-            ? deleteMediaBlob(removed.src.slice(6))
-            : Promise.resolve();
-          cleanup.then(function () {
+          var refs = getPlateImages(removed);
+          var cleanups = refs
+            .filter(isIdbRef)
+            .map(function (ref) {
+              return deleteMediaBlob(ref.slice(6));
+            });
+          Promise.all(cleanups).then(function () {
             saveOverrides();
-            refreshAdminView('갤러리 플레이트가 삭제되었습니다.');
+            refreshAdminView('갤러리 프레임이 삭제되었습니다.');
           });
         });
       });

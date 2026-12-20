@@ -1020,6 +1020,60 @@ input:focus-visible {
   transition: transform 950ms var(--ease-editorial);
 }
 
+/* Multi-photo Editorial Spread Inside a Single Frame */
+.spread-multi-wrap {
+  width: 100%;
+}
+
+.spread-multi-grid {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.spread-multi-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.spread-multi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.spread-multi-grid--4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.spread-multi-cell {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background-color: var(--bg-secondary);
+  overflow: hidden;
+  cursor: zoom-in;
+  aspect-ratio: 3 / 4;
+}
+
+.spread-multi-grid--landscape .spread-multi-cell {
+  aspect-ratio: 3 / 2;
+}
+
+.spread-multi-grid--wide .spread-multi-cell {
+  aspect-ratio: 4 / 3;
+}
+
+.spread-multi-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 900ms var(--ease-editorial);
+}
+
+.spread-multi-cell:hover img {
+  transform: scale(1.03);
+}
+
 .detail-wide-spread {
   width: 100%;
 }
@@ -2108,6 +2162,22 @@ a.contact-value:hover {
   background-color: var(--bg-main);
 }
 
+.admin-plate-card--multi {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+.admin-plate-thumbs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.admin-plate-thumb-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .admin-plate-thumb {
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -2120,6 +2190,50 @@ a.contact-value:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.admin-plate-thumb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+}
+
+.admin-mini-btn {
+  padding: 0.2rem 0.32rem;
+  border: 1px solid var(--border-line);
+  background-color: var(--bg-main);
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+  line-height: 1.2;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.admin-mini-btn:hover:not(:disabled) {
+  border-color: var(--text-main);
+}
+
+.admin-mini-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.admin-mini-btn--danger {
+  color: #8f3a2b;
+  border-color: rgba(143, 58, 43, 0.35);
+}
+
+.admin-dropzone--compact {
+  padding: 0.85rem 0.75rem;
+}
+
+.admin-path-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .admin-form-grid-2 {
@@ -2581,8 +2695,13 @@ a.contact-value:hover {
     display: flex;
   }
 
-  .admin-plate-card {
+  .admin-plate-card,
+  .admin-plate-card--multi {
     grid-template-columns: 1fr;
+  }
+
+  .spread-multi-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .admin-form-grid-2 {
