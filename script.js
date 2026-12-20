@@ -61,7 +61,7 @@
     lastFocusedBeforeModal: null,
     revealObserver: null,
     mediaCache: {}, // key -> objectURL
-    adminTab: 'media', // 'media' | 'works' | 'profile'
+    adminTab: 'home', // 'home' | 'film' | 'works' | 'profile'
     adminSelectedProjectId: projects.length ? projects[0].id : '',
     adminStatusMsg: '',
     confirmReset: false,
@@ -187,38 +187,6 @@
       .catch(function () {
         return Promise.resolve();
       });
-  }
-
-  function getMediaBlob(key) {
-    return openMediaDB()
-      .then(function (db) {
-        return new Promise(function (resolve) {
-          var tx = db.transaction(IDB_STORE, 'readonly');
-          var req = tx.objectStore(IDB_STORE).get(key);
-          req.onsuccess = function () {
-            resolve(req.result || null);
-          };
-          req.onerror = function () {
-            resolve(null);
-          };
-        });
-      })
-      .catch(function () {
-        return null;
-      });
-  }
-
-  function blobToDataUrl(blob) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () {
-        resolve(reader.result);
-      };
-      reader.onerror = function () {
-        reject(new Error('Failed to read blob'));
-      };
-      reader.readAsDataURL(blob);
-    });
   }
 
   function loadOverrides() {
@@ -1172,195 +1140,169 @@
     );
   }
 
-  function renderAdminMediaTab() {
+  function renderAdminHomeTab() {
     var hero = config.hero || {};
-    var about = config.about || {};
-    var film = config.film || {};
-    var contact = config.contact || {};
-
     var heroSrc = resolveMediaSrc(hero.image);
-    var profileSrc = resolveMediaSrc(about.profileImage);
-    var filmSrc = resolveMediaSrc(film.videoUrl);
-    var posterSrc = resolveMediaSrc(film.posterUrl);
-    var resumeSrc = resolveMediaSrc(contact.resumeUrl);
 
     return (
+      '<section class="admin-panel" aria-label="HOME 메인 사진 및 문구 수정">' +
+      '<div class="admin-panel-head">' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">HOME · 메인 화면</p>' +
+      '<h2 class="admin-panel-title">Beyond <span class="serif-italic">the Frame.</span></h2>' +
+      '<p class="admin-panel-sub">HOME 화면 오른쪽 메인 대표 사진과 왼쪽 문구를 수정합니다.</p>' +
+      '</div>' +
       '<div class="admin-grid-2">' +
-      // Hero Portrait & Copy Card
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Hero Featured Portrait &amp; Copy</h2>' +
-      '<p class="admin-panel-sub">사진을 미리보기 박스나 업로드 영역에 끌어다 놓으면 바로 등록됩니다.</p>' +
+      '<div>' +
+      '<p class="admin-field-label">HOME · 오른쪽 메인 대표 사진</p>' +
       '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="hero">' +
       (heroSrc
-        ? '<img src="' + escapeHtml(heroSrc) + '" alt="Hero preview" />'
-        : renderArchivalPlate('Drop Hero Photograph Here', '3:4 PORTRAIT RECOMMENDED')) +
+        ? '<img src="' + escapeHtml(heroSrc) + '" alt="HOME 메인 대표 사진 미리보기" />'
+        : renderArchivalPlate('HOME 메인 대표 사진', '3:4 세로 사진 권장')) +
       '</div>' +
       '<div class="admin-dropzone" data-drop-target="hero">' +
-      '<input type="file" accept="image/*" data-file-target="hero" aria-label="Upload hero image" />' +
-      '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
-      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 끌어다 놓으면 즉시 반영됩니다</p>' +
+      '<input type="file" accept="image/*" data-file-target="hero" aria-label="HOME 메인 사진 업로드" />' +
+      '<p class="admin-dropzone-text">메인 사진 클릭 또는 끌어다 놓기</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 올리면 바로 반영됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-hero-path">OR FILE PATH (assets/images/...)</label>' +
+      '<label class="admin-field-label" for="admin-hero-path">또는 이미지 파일 경로 (assets/images/...)</label>' +
       '<input type="text" id="admin-hero-path" class="admin-input" data-path-target="hero" value="' +
       escapeHtml(isIdbRef(hero.image) ? '' : hero.image || '') +
       '" placeholder="assets/images/hero-dress.jpg" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
-      '<button type="button" class="admin-danger-link" data-clear-target="hero">REMOVE PHOTO</button>' +
+      '<button type="button" class="admin-danger-link" data-clear-target="hero">메인 사진 삭제</button>' +
       '</div>' +
-      '<div class="admin-section-divider">' +
-      '<div class="admin-form-grid-2">' +
+      '</div>' +
       '<div>' +
-      '<label class="admin-field-label">HERO KICKER</label>' +
+      '<p class="admin-field-label" style="margin-bottom:1rem;">HOME · 왼쪽 문구 및 버튼</p>' +
+      '<div class="admin-field-row" style="margin-top:0;">' +
+      '<label class="admin-field-label">상단 작은 영문 문구 · THE ART OF SEEING</label>' +
       '<input type="text" class="admin-input" data-hero-field="kicker" value="' +
       escapeHtml(hero.kicker || '') +
       '" />' +
       '</div>' +
+      '<div class="admin-form-grid-2" style="margin-top:1.15rem;">' +
       '<div>' +
-      '<label class="admin-field-label">BUTTON LABEL</label>' +
-      '<input type="text" class="admin-input" data-hero-field="ctaLabel" value="' +
-      escapeHtml(hero.ctaLabel || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">TITLE LINE 1 (REGULAR)</label>' +
+      '<label class="admin-field-label">메인 제목 첫 줄 · Beyond</label>' +
       '<input type="text" class="admin-input" data-hero-field="titleRegular" value="' +
       escapeHtml(hero.titleRegular || '') +
       '" />' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">TITLE LINE 2 (ITALIC)</label>' +
+      '<label class="admin-field-label">메인 제목 둘째 줄 (이탤릭) · the Frame.</label>' +
       '<input type="text" class="admin-input" data-hero-field="titleItalic" value="' +
       escapeHtml(hero.titleItalic || '') +
       '" />' +
       '</div>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">HERO INTRO COPY (ITALIC)</label>' +
+      '<label class="admin-field-label">제목 아래 소개 문구 (이탤릭)</label>' +
       '<textarea class="admin-textarea" data-hero-field="description">' +
       escapeHtml(hero.description || '') +
       '</textarea>' +
       '</div>' +
-      '</div>' +
-      '</section>' +
-      // About Profile Photo Card
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Photographer Portrait (About)</h2>' +
-      '<p class="admin-panel-sub">ABOUT 페이지 왼쪽에 배치되는 작가 프로필·촬영 현장 사진입니다.</p>' +
-      '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="profile">' +
-      (profileSrc
-        ? '<img src="' + escapeHtml(profileSrc) + '" alt="Profile preview" />'
-        : renderArchivalPlate('Drop Profile Photograph Here', '3:4 PORTRAIT RECOMMENDED')) +
-      '</div>' +
-      '<div class="admin-dropzone" data-drop-target="profile">' +
-      '<input type="file" accept="image/*" data-file-target="profile" aria-label="Upload profile image" />' +
-      '<p class="admin-dropzone-text">CLICK OR DROP PHOTOGRAPH HERE</p>' +
-      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 끌어다 놓으면 즉시 반영됩니다</p>' +
-      '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-profile-path">OR FILE PATH (assets/images/...)</label>' +
-      '<input type="text" id="admin-profile-path" class="admin-input" data-path-target="profile" value="' +
-      escapeHtml(isIdbRef(about.profileImage) ? '' : about.profileImage || '') +
-      '" placeholder="assets/images/profile.jpg" />' +
+      '<label class="admin-field-label">버튼 문구 · VIEW MY WORKS</label>' +
+      '<input type="text" class="admin-input" data-hero-field="ctaLabel" value="' +
+      escapeHtml(hero.ctaLabel || '') +
+      '" />' +
       '</div>' +
-      '<div class="admin-action-strip">' +
-      '<button type="button" class="admin-danger-link" data-clear-target="profile">REMOVE PHOTO</button>' +
       '</div>' +
-      '</section>' +
-      // Film Video & Poster Card
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Portfolio Film (16:9)</h2>' +
-      '<p class="admin-panel-sub">영상 파일(MP4/WebM)을 아래 박스나 업로드 영역에 끌어다 놓으세요.</p>' +
-      '<div class="admin-preview-box" data-drop-target="film">' +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderAdminFilmTab() {
+    var film = config.film || {};
+    var filmSrc = resolveMediaSrc(film.videoUrl);
+    var posterSrc = resolveMediaSrc(film.posterUrl);
+
+    return (
+      '<section class="admin-panel" aria-label="FILM 영상 및 문구 수정">' +
+      '<div class="admin-panel-head">' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">FILM · 영상 화면</p>' +
+      '<h2 class="admin-panel-title">Through <span class="serif-italic">My Lens.</span></h2>' +
+      '<p class="admin-panel-sub">FILM 페이지의 16:9 포트폴리오 영상과 화면 문구를 수정합니다.</p>' +
+      '</div>' +
+      '<div class="admin-grid-2">' +
+      '<div>' +
+      '<p class="admin-field-label">FILM · 16:9 포트폴리오 영상</p>' +
+      '<div class="admin-preview-box admin-preview-box--video" data-drop-target="film">' +
       (filmSrc
         ? '<video src="' +
           escapeHtml(filmSrc) +
           '" controls playsinline' +
           (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
           '></video>'
-        : renderArchivalPlate('Drop Video File Here', '16:9 MP4 / WEBM ARCHIVE')) +
+        : renderArchivalPlate('FILM 영상 파일 업로드', '16:9 MP4 / WEBM')) +
       '</div>' +
       '<div class="admin-dropzone" data-drop-target="film">' +
-      '<input type="file" accept="video/mp4,video/webm,video/*" data-file-target="film" aria-label="Upload portfolio video" />' +
-      '<p class="admin-dropzone-text">CLICK OR DROP VIDEO (MP4 / WEBM)</p>' +
-      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 즉시 반영됩니다</p>' +
+      '<input type="file" accept="video/mp4,video/webm,video/*" data-file-target="film" aria-label="FILM 영상 업로드" />' +
+      '<p class="admin-dropzone-text">영상 파일 클릭 또는 끌어다 놓기 (MP4 / WEBM)</p>' +
+      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 바로 반영됩니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-film-path">OR VIDEO PATH (assets/videos/...)</label>' +
+      '<label class="admin-field-label" for="admin-film-path">또는 영상 파일 경로 (assets/videos/...)</label>' +
       '<input type="text" id="admin-film-path" class="admin-input" data-path-target="film" value="' +
       escapeHtml(isIdbRef(film.videoUrl) ? '' : film.videoUrl || '') +
       '" placeholder="assets/videos/portfolio-film.mp4" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
-      '<button type="button" class="admin-danger-link" data-clear-target="film">REMOVE VIDEO</button>' +
+      '<button type="button" class="admin-danger-link" data-clear-target="film">영상 삭제</button>' +
       '</div>' +
       '<div class="admin-section-divider">' +
-      '<p class="admin-field-label">VIDEO POSTER THUMBNAIL (선택 사항)</p>' +
+      '<p class="admin-field-label">영상 썸네일 이미지 (재생 전 화면 · 선택 사항)</p>' +
       '<div class="admin-dropzone" data-drop-target="film-poster">' +
-      '<input type="file" accept="image/*" data-file-target="film-poster" aria-label="Upload film poster image" />' +
+      '<input type="file" accept="image/*" data-file-target="film-poster" aria-label="영상 썸네일 업로드" />' +
       '<p class="admin-dropzone-text">' +
-      (posterSrc ? 'POSTER REGISTERED · DROP TO REPLACE' : 'DROP POSTER IMAGE HERE') +
+      (posterSrc ? '썸네일 등록됨 · 끌어다 놓으면 교체' : '썸네일 이미지 클릭 또는 끌어다 놓기') +
       '</p>' +
-      '<p class="admin-dropzone-hint">재생 전 화면에 보일 대표 썸네일 이미지</p>' +
+      '<p class="admin-dropzone-hint">재생 버튼 누르기 전에 보일 대표 이미지입니다</p>' +
       '</div>' +
       (posterSrc
-        ? '<div class="admin-action-strip"><button type="button" class="admin-danger-link" data-clear-target="film-poster">REMOVE POSTER</button></div>'
+        ? '<div class="admin-action-strip"><button type="button" class="admin-danger-link" data-clear-target="film-poster">썸네일 삭제</button></div>'
         : '') +
+      '</div>' +
+      '</div>' +
+      '<div>' +
+      '<p class="admin-field-label" style="margin-bottom:1rem;">FILM · 제목 및 하단 문구</p>' +
+      '<div class="admin-field-row" style="margin-top:0;">' +
+      '<label class="admin-field-label">상단 작은 영문 문구 · MOTION &amp; STORY</label>' +
+      '<input type="text" class="admin-input" data-film-field="kicker" value="' +
+      escapeHtml(film.kicker || '') +
+      '" />' +
+      '</div>' +
       '<div class="admin-form-grid-2" style="margin-top:1.15rem;">' +
       '<div>' +
-      '<label class="admin-field-label">FILM TITLE (REGULAR)</label>' +
+      '<label class="admin-field-label">페이지 제목 첫 줄 · Through</label>' +
       '<input type="text" class="admin-input" data-film-field="titleRegular" value="' +
       escapeHtml(film.titleRegular || '') +
       '" />' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">FILM TITLE (ITALIC)</label>' +
+      '<label class="admin-field-label">페이지 제목 둘째 줄 (이탤릭) · My Lens.</label>' +
       '<input type="text" class="admin-input" data-film-field="titleItalic" value="' +
       escapeHtml(film.titleItalic || '') +
       '" />' +
       '</div>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">ENGLISH QUOTE (ITALIC)</label>' +
+      '<label class="admin-field-label">영상 하단 영문 문구 · Every frame tells a story.</label>' +
       '<input type="text" class="admin-input" data-film-field="quote" value="' +
       escapeHtml(film.quote || '') +
       '" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">KOREAN SUBTITLE</label>' +
+      '<label class="admin-field-label">영상 하단 한글 문구 · 사진이 완성되기까지, 그 순간의 기록.</label>' +
       '<input type="text" class="admin-input" data-film-field="koreanSubtitle" value="' +
       escapeHtml(film.koreanSubtitle || '') +
       '" />' +
       '</div>' +
       '</div>' +
-      '</section>' +
-      // Resume PDF Card
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Resume Document (PDF)</h2>' +
-      '<p class="admin-panel-sub">CONTACT 페이지의 이력서 PDF를 끌어다 놓아 등록하세요.</p>' +
-      '<div class="admin-preview-box" data-drop-target="resume">' +
-      renderArchivalPlate(
-        resumeSrc ? contact.resumeFileName || 'Resume PDF Ready' : 'Drop Resume PDF Here',
-        resumeSrc ? 'ACTIVE DOWNLOAD' : 'PDF ARCHIVE'
-      ) +
       '</div>' +
-      '<div class="admin-dropzone" data-drop-target="resume">' +
-      '<input type="file" accept="application/pdf" data-file-target="resume" aria-label="Upload resume PDF" />' +
-      '<p class="admin-dropzone-text">CLICK OR DROP RESUME PDF</p>' +
-      '<p class="admin-dropzone-hint">PDF 파일을 놓으면 즉시 다운로드 버튼이 활성화됩니다</p>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-resume-path">OR DOCUMENT PATH (assets/documents/...)</label>' +
-      '<input type="text" id="admin-resume-path" class="admin-input" data-path-target="resume" value="' +
-      escapeHtml(isIdbRef(contact.resumeUrl) ? '' : contact.resumeUrl || '') +
-      '" placeholder="assets/documents/han-seungyeon-resume.pdf" />' +
-      '</div>' +
-      '<div class="admin-action-strip">' +
-      '<button type="button" class="admin-danger-link" data-clear-target="resume">REMOVE PDF</button>' +
-      '</div>' +
-      '</section>' +
-      '</div>'
+      '</section>'
     );
   }
 
@@ -1384,7 +1326,7 @@
           escapeHtml(p.number || '') +
           ' — ' +
           escapeHtml(p.category || '') +
-          (idx < 2 ? ' · HOME' : '') +
+          (idx < 2 ? ' · HOME 노출' : '') +
           '</span><br />' +
           '<span class="admin-project-item-title">' +
           escapeHtml(p.title || 'Untitled') +
@@ -1395,12 +1337,12 @@
           idx +
           '" data-dir="-1"' +
           (idx === 0 ? ' disabled' : '') +
-          '>↑ UP</button>' +
+          '>↑ 위로</button>' +
           '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" data-move-project="' +
           idx +
           '" data-dir="1"' +
           (idx === projects.length - 1 ? ' disabled' : '') +
-          '>↓ DOWN</button>' +
+          '>↓ 아래로</button>' +
           '</div>' +
           '</div>'
         );
@@ -1411,7 +1353,7 @@
       return (
         '<div class="admin-panel">' +
         '<p class="admin-panel-sub">등록된 작품이 없습니다. 새 작품을 추가해 주세요.</p>' +
-        '<button type="button" class="btn-outline" id="admin-add-project-btn">+ ADD NEW PROJECT</button>' +
+        '<button type="button" class="btn-outline" id="admin-add-project-btn">+ 새 작품 추가</button>' +
         '</div>'
       );
     }
@@ -1435,11 +1377,11 @@
               idx +
               '">' +
               (pSrc
-                ? '<img src="' + escapeHtml(pSrc) + '" alt="Plate preview" />'
-                : renderArchivalPlate('Drop Photo Here', 'PLATE ' + (idx + 1))) +
+                ? '<img src="' + escapeHtml(pSrc) + '" alt="상세 사진 미리보기" />'
+                : renderArchivalPlate('사진 끌어다 놓기', 'PLATE ' + (idx + 1))) +
               '</div>' +
               '<div class="admin-action-strip">' +
-              '<label class="text-link-arrow" style="cursor:pointer;">REPLACE' +
+              '<label class="text-link-arrow" style="cursor:pointer;">사진 교체' +
               '<input type="file" accept="image/*" data-replace-plate="' +
               idx +
               '" style="display:none;" />' +
@@ -1449,7 +1391,7 @@
               '<div>' +
               '<div class="admin-form-grid-2">' +
               '<div>' +
-              '<label class="admin-field-label">PLATE TITLE</label>' +
+              '<label class="admin-field-label">상세 사진 제목 (Plate Title)</label>' +
               '<input type="text" class="admin-input" data-plate-field="plateTitle" data-plate-idx="' +
               idx +
               '" value="' +
@@ -1457,24 +1399,24 @@
               '" />' +
               '</div>' +
               '<div>' +
-              '<label class="admin-field-label">ORIENTATION</label>' +
+              '<label class="admin-field-label">사진 비율</label>' +
               '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
               idx +
               '">' +
               '<option value="portrait"' +
               (plate.orientation === 'portrait' ? ' selected' : '') +
-              '>Portrait (3:4)</option>' +
+              '>세로 (3:4)</option>' +
               '<option value="landscape"' +
               (plate.orientation === 'landscape' ? ' selected' : '') +
-              '>Landscape (3:2)</option>' +
+              '>가로 (3:2)</option>' +
               '<option value="wide"' +
               (plate.orientation === 'wide' ? ' selected' : '') +
-              '>Wide Spread (16:9)</option>' +
+              '>와이드 (16:9)</option>' +
               '</select>' +
               '</div>' +
               '</div>' +
               '<div class="admin-field-row">' +
-              '<label class="admin-field-label">CAPTION</label>' +
+              '<label class="admin-field-label">사진 아래 설명 (Caption)</label>' +
               '<input type="text" class="admin-input" data-plate-field="caption" data-plate-idx="' +
               idx +
               '" value="' +
@@ -1482,7 +1424,7 @@
               '" />' +
               '</div>' +
               '<div class="admin-field-row">' +
-              '<label class="admin-field-label">OR IMAGE PATH (assets/images/projects/...)</label>' +
+              '<label class="admin-field-label">또는 이미지 파일 경로 (assets/images/projects/...)</label>' +
               '<input type="text" class="admin-input" data-plate-path="' +
               idx +
               '" value="' +
@@ -1494,22 +1436,22 @@
               idx +
               '" data-dir="-1"' +
               (idx === 0 ? ' disabled' : '') +
-              '>MOVE UP ↑</button>' +
+              '>↑ 위로</button>' +
               '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" data-move-plate="' +
               idx +
               '" data-dir="1"' +
               (idx === gallery.length - 1 ? ' disabled' : '') +
-              '>MOVE DOWN ↓</button>' +
+              '>↓ 아래로</button>' +
               '<button type="button" class="admin-danger-link" data-remove-plate="' +
               idx +
-              '">DELETE PLATE</button>' +
+              '">사진 삭제</button>' +
               '</div>' +
               '</div>' +
               '</div>'
             );
           })
           .join('')
-      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 갤러리 플레이트가 없습니다. 아래 박스에 여러 장의 사진을 한 번에 끌어다 놓아 추가할 수 있습니다.</p>';
+      : '<p class="admin-panel-sub" style="margin-top:1rem;">아직 상세 페이지 갤러리 사진이 없습니다. 위 영역에 사진을 끌어다 놓아 추가할 수 있습니다.</p>';
 
     var deleteProjectControl =
       state.confirmDeleteProjectId === selected.id
@@ -1517,24 +1459,24 @@
           '<button type="button" class="admin-danger-link" id="admin-confirm-delete-project">삭제 확인</button>' +
           '<button type="button" class="admin-danger-link" style="color:var(--text-muted);" id="admin-cancel-delete-project">취소</button>' +
           '</span>'
-        : '<button type="button" class="admin-danger-link" id="admin-request-delete-project">DELETE PROJECT</button>';
+        : '<button type="button" class="admin-danger-link" id="admin-request-delete-project">작품 삭제</button>';
 
     return (
       '<div class="admin-works-layout">' +
       '<aside class="admin-project-sidebar">' +
-      '<p class="kicker" style="margin-bottom:0.25rem;">COLLECTIONS (' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">WORKS 목록 (' +
       projects.length +
       ')</p>' +
-      '<p class="admin-panel-sub" style="margin-bottom:0.75rem;font-size:0.8rem;">상위 2개 작품이 HOME에 표시됩니다.</p>' +
+      '<p class="admin-panel-sub" style="margin-bottom:0.75rem;font-size:0.8rem;">상위 2개 작품이 HOME에 함께 표시됩니다.</p>' +
       '<div class="admin-project-list">' +
       sidebarItems +
       '</div>' +
-      '<button type="button" class="btn-outline admin-btn-sm" style="width:100%;" id="admin-add-project-btn">+ ADD NEW PROJECT</button>' +
+      '<button type="button" class="btn-outline admin-btn-sm" style="width:100%;" id="admin-add-project-btn">+ 새 작품 추가</button>' +
       '</aside>' +
       '<div class="admin-panel">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border-line);">' +
       '<div>' +
-      '<p class="kicker" style="margin-bottom:0.25rem;">EDIT COLLECTION ' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">WORKS · 선택된 작품 ' +
       escapeHtml(selected.number || '') +
       '</p>' +
       '<h2 class="admin-panel-title" style="margin:0;">' +
@@ -1544,58 +1486,57 @@
       '<div class="admin-action-strip" style="margin:0;">' +
       '<a href="#/works/' +
       encodeURIComponent(selected.id) +
-      '" class="text-link-arrow">VIEW DETAIL PAGE →</a>' +
+      '" class="text-link-arrow">상세 페이지 보기 →</a>' +
       deleteProjectControl +
       '</div>' +
       '</div>' +
-      // Cover Image Upload
       '<div class="admin-grid-2" style="margin-bottom:2rem;">' +
       '<div>' +
+      '<p class="admin-field-label">작품 대표 사진 (WORKS 목록 · 상세 상단)</p>' +
       '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="project-cover">' +
       (coverSrc
-        ? '<img src="' + escapeHtml(coverSrc) + '" alt="Cover preview" />'
-        : renderArchivalPlate('Drop Cover Photo Here', 'COLLECTION COVER')) +
+        ? '<img src="' + escapeHtml(coverSrc) + '" alt="작품 대표 사진 미리보기" />'
+        : renderArchivalPlate('작품 대표 사진', '대표 이미지')) +
       '</div>' +
       '</div>' +
       '<div>' +
-      '<p class="admin-field-label">COVER PHOTOGRAPH (대표 사진)</p>' +
+      '<p class="admin-field-label">대표 사진 업로드</p>' +
       '<div class="admin-dropzone" data-drop-target="project-cover">' +
-      '<input type="file" accept="image/*" data-file-target="project-cover" aria-label="Upload project cover" />' +
-      '<p class="admin-dropzone-text">CLICK OR DROP COVER PHOTOGRAPH</p>' +
+      '<input type="file" accept="image/*" data-file-target="project-cover" aria-label="작품 대표 사진 업로드" />' +
+      '<p class="admin-dropzone-text">대표 사진 클릭 또는 끌어다 놓기</p>' +
       '<p class="admin-dropzone-hint">왼쪽 미리보기 박스나 이곳에 사진을 끌어다 놓으세요</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">OR COVER FILE PATH</label>' +
+      '<label class="admin-field-label">또는 대표 사진 경로 (assets/images/projects/...)</label>' +
       '<input type="text" class="admin-input" id="admin-proj-cover-path" value="' +
       escapeHtml(isIdbRef(selected.coverImage) ? '' : selected.coverImage || '') +
       '" placeholder="assets/images/projects/cover.jpg" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">COVER ORIENTATION</label>' +
+      '<label class="admin-field-label">대표 사진 비율</label>' +
       '<select class="admin-select" data-proj-field="coverOrientation">' +
       '<option value="portrait"' +
       (selected.coverOrientation !== 'landscape' ? ' selected' : '') +
-      '>Portrait (4:5)</option>' +
+      '>세로 (4:5)</option>' +
       '<option value="landscape"' +
       (selected.coverOrientation === 'landscape' ? ' selected' : '') +
-      '>Landscape (4:3)</option>' +
+      '>가로 (4:3)</option>' +
       '</select>' +
       '</div>' +
       '<div class="admin-action-strip">' +
-      '<button type="button" class="admin-danger-link" id="admin-clear-proj-cover">REMOVE COVER PHOTO</button>' +
+      '<button type="button" class="admin-danger-link" id="admin-clear-proj-cover">대표 사진 삭제</button>' +
       '</div>' +
       '</div>' +
       '</div>' +
-      // Metadata Form
       '<div class="admin-form-grid-2">' +
       '<div>' +
-      '<label class="admin-field-label">COLLECTION NUMBER</label>' +
+      '<label class="admin-field-label">작품 번호 (예: 01)</label>' +
       '<input type="text" class="admin-input" data-proj-field="number" value="' +
       escapeHtml(selected.number || '') +
       '" />' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">FILTER CATEGORY</label>' +
+      '<label class="admin-field-label">필터 카테고리 (WORKS 탭 분류)</label>' +
       '<select class="admin-select" data-proj-field="category">' +
       ['DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS']
         .map(function (c) {
@@ -1613,33 +1554,32 @@
       '</select>' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">DISPLAY CATEGORY LABEL</label>' +
+      '<label class="admin-field-label">표시 카테고리 문구 (예: DRESS EDITORIAL)</label>' +
       '<input type="text" class="admin-input" data-proj-field="categoryLabel" value="' +
       escapeHtml(selected.categoryLabel || '') +
       '" />' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">PROJECT TITLE (ENGLISH)</label>' +
+      '<label class="admin-field-label">작품 제목 (영문)</label>' +
       '<input type="text" class="admin-input" data-proj-field="title" value="' +
       escapeHtml(selected.title || '') +
       '" />' +
       '</div>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">ENGLISH SUBTITLE (ITALIC)</label>' +
+      '<label class="admin-field-label">작품 영문 부제 (이탤릭)</label>' +
       '<input type="text" class="admin-input" data-proj-field="subtitle" value="' +
       escapeHtml(selected.subtitle || '') +
       '" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">KOREAN DESCRIPTION (작품 설명)</label>' +
+      '<label class="admin-field-label">작품 한글 설명</label>' +
       '<textarea class="admin-textarea" data-proj-field="description">' +
       escapeHtml(selected.description || '') +
       '</textarea>' +
       '</div>' +
-      // Production Notes
       '<div style="margin-top:2.25rem;padding-top:1.75rem;border-top:1px solid var(--border-line);">' +
-      '<h3 class="admin-panel-title" style="font-size:1.35rem;">Interview Craft Notes (제작 과정)</h3>' +
+      '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 · Photography &amp; Craft Notes.</h3>' +
       '<div class="admin-form-grid-2" style="margin-top:1rem;">' +
       '<div>' +
       '<label class="admin-field-label">INTENT · 작품 제작 의도</label>' +
@@ -1666,7 +1606,7 @@
       '</textarea>' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">COLOR & RETOUCHING · 색보정 및 리터칭</label>' +
+      '<label class="admin-field-label">COLOR &amp; RETOUCHING · 색보정 및 리터칭</label>' +
       '<textarea class="admin-textarea" data-detail-field="colorRetouching">' +
       escapeHtml(details.colorRetouching || '') +
       '</textarea>' +
@@ -1685,16 +1625,15 @@
       '" />' +
       '</div>' +
       '</div>' +
-      // Detail Gallery Plates
       '<div style="margin-top:2.5rem;padding-top:2rem;border-top:1px solid var(--border-line);">' +
-      '<h3 class="admin-panel-title" style="font-size:1.35rem;">Detail Gallery Plates (' +
+      '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 갤러리 사진 (' +
       gallery.length +
       ')</h3>' +
-      '<p class="admin-panel-sub">여러 장의 사진을 끌어다 놓거나 각 플레이트 카드 위에 새 사진을 놓아 바로 교체할 수 있습니다.</p>' +
+      '<p class="admin-panel-sub">여러 장의 사진을 한 번에 끌어다 놓거나 각 카드 위에 새 사진을 놓아 교체할 수 있습니다.</p>' +
       '<div class="admin-dropzone" data-drop-target="project-gallery">' +
-      '<input type="file" accept="image/*" multiple data-file-target="project-gallery" aria-label="Upload multiple gallery photos" />' +
-      '<p class="admin-dropzone-text">+ CLICK OR DROP DETAIL PHOTOGRAPHS (MULTIPLE)</p>' +
-      '<p class="admin-dropzone-hint">여러 장을 동시에 선택하거나 끌어다 놓으면 갤러리에 즉시 추가됩니다</p>' +
+      '<input type="file" accept="image/*" multiple data-file-target="project-gallery" aria-label="상세 페이지 갤러리 사진 여러 장 업로드" />' +
+      '<p class="admin-dropzone-text">+ 상세 사진 여러 장 클릭 또는 끌어다 놓기</p>' +
+      '<p class="admin-dropzone-hint">선택한 사진들이 상세 페이지 갤러리에 바로 추가됩니다</p>' +
       '</div>' +
       '<div class="admin-plate-list">' +
       platesHtml +
@@ -1709,6 +1648,8 @@
     var contact = config.contact || {};
     var about = config.about || {};
     var edu = about.education || {};
+    var profileSrc = resolveMediaSrc(about.profileImage);
+    var resumeSrc = resolveMediaSrc(contact.resumeUrl);
     var bioText = (about.bioParagraphs || []).join('\n');
     var skillsText = (about.skills || []).join('\n');
     var toolsText = (about.equipment || []).join('\n');
@@ -1720,7 +1661,7 @@
           '<div class="admin-exp-card">' +
           '<div class="admin-form-grid-2">' +
           '<div>' +
-          '<label class="admin-field-label">EXPERIENCE TITLE</label>' +
+          '<label class="admin-field-label">EXPERIENCE · 제목</label>' +
           '<input type="text" class="admin-input" data-exp-field="title" data-exp-idx="' +
           idx +
           '" value="' +
@@ -1728,7 +1669,7 @@
           '" />' +
           '</div>' +
           '<div>' +
-          '<label class="admin-field-label">SUBTITLE / ROLE</label>' +
+          '<label class="admin-field-label">EXPERIENCE · 부제 / 역할</label>' +
           '<input type="text" class="admin-input" data-exp-field="subtitle" data-exp-idx="' +
           idx +
           '" value="' +
@@ -1737,7 +1678,7 @@
           '</div>' +
           '</div>' +
           '<div class="admin-field-row">' +
-          '<label class="admin-field-label">DESCRIPTION</label>' +
+          '<label class="admin-field-label">EXPERIENCE · 설명</label>' +
           '<textarea class="admin-textarea" data-exp-field="description" data-exp-idx="' +
           idx +
           '">' +
@@ -1747,7 +1688,7 @@
           '<div class="admin-action-strip">' +
           '<button type="button" class="admin-danger-link" data-remove-exp="' +
           idx +
-          '">REMOVE EXPERIENCE</button>' +
+          '">경력 항목 삭제</button>' +
           '</div>' +
           '</div>'
         );
@@ -1756,31 +1697,110 @@
 
     return (
       '<div class="admin-grid-2">' +
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Contact Details &amp; Heading</h2>' +
-      '<p class="admin-panel-sub">CONTACT 페이지 문구와 실제 연락처를 직접 수정합니다.</p>' +
+      '<section class="admin-panel" aria-label="ABOUT 페이지 수정">' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">ABOUT · 소개 화면</p>' +
+      '<h2 class="admin-panel-title">The <span class="serif-italic">Photographer.</span></h2>' +
+      '<p class="admin-panel-sub">ABOUT 페이지의 왼쪽 사진, 작가 정보, 학력, 역량, 경력을 수정합니다.</p>' +
+      '<p class="admin-field-label">ABOUT · 왼쪽 작가 프로필 사진</p>' +
+      '<div class="admin-preview-box admin-preview-box--portrait" data-drop-target="profile">' +
+      (profileSrc
+        ? '<img src="' + escapeHtml(profileSrc) + '" alt="ABOUT 작가 프로필 사진 미리보기" />'
+        : renderArchivalPlate('ABOUT 작가 프로필 사진', '3:4 세로 사진 권장')) +
+      '</div>' +
+      '<div class="admin-dropzone" data-drop-target="profile">' +
+      '<input type="file" accept="image/*" data-file-target="profile" aria-label="작가 프로필 사진 업로드" />' +
+      '<p class="admin-dropzone-text">작가 사진 클릭 또는 끌어다 놓기</p>' +
+      '<p class="admin-dropzone-hint">JPG, PNG, WEBP · 올리면 바로 반영됩니다</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-profile-path">또는 이미지 파일 경로 (assets/images/...)</label>' +
+      '<input type="text" id="admin-profile-path" class="admin-input" data-path-target="profile" value="' +
+      escapeHtml(isIdbRef(about.profileImage) ? '' : about.profileImage || '') +
+      '" placeholder="assets/images/profile.jpg" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="profile">작가 사진 삭제</button>' +
+      '</div>' +
+      '<div class="admin-section-divider">' +
       '<div class="admin-form-grid-2">' +
       '<div>' +
-      '<label class="admin-field-label">TITLE LINE 1</label>' +
+      '<label class="admin-field-label">이름 · Han Seungyeon</label>' +
+      '<input type="text" class="admin-input" data-about-field="name" value="' +
+      escapeHtml(about.name || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">역할 · Photographer &amp; Visual Creator</label>' +
+      '<input type="text" class="admin-input" data-about-field="role" value="' +
+      escapeHtml(about.role || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">EDUCATION · 학교</label>' +
+      '<input type="text" class="admin-input" data-edu-field="school" value="' +
+      escapeHtml(edu.school || '') +
+      '" />' +
+      '</div>' +
+      '<div>' +
+      '<label class="admin-field-label">EDUCATION · 전공</label>' +
+      '<input type="text" class="admin-input" data-edu-field="major" value="' +
+      escapeHtml(edu.major || '') +
+      '" />' +
+      '</div>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-bio">작가 소개 본문 (줄바꿈으로 문단 구분)</label>' +
+      '<textarea id="admin-about-bio" class="admin-textarea" style="min-height:130px;">' +
+      escapeHtml(bioText) +
+      '</textarea>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-skills">PROFESSIONAL SKILLS (한 줄에 하나씩)</label>' +
+      '<textarea id="admin-about-skills" class="admin-textarea" style="min-height:110px;">' +
+      escapeHtml(skillsText) +
+      '</textarea>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-about-tools">TOOLS &amp; WORKFLOW (한 줄에 하나씩)</label>' +
+      '<textarea id="admin-about-tools" class="admin-textarea" style="min-height:95px;">' +
+      escapeHtml(toolsText) +
+      '</textarea>' +
+      '</div>' +
+      '<div class="admin-section-divider">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">' +
+      '<span class="admin-field-label" style="margin:0;">EXPERIENCE (경력)</span>' +
+      '<button type="button" class="btn-outline admin-btn-sm" id="admin-add-exp-btn">+ 경력 추가</button>' +
+      '</div>' +
+      expCardsHtml +
+      '</div>' +
+      '</div>' +
+      '</section>' +
+      '<section class="admin-panel" aria-label="CONTACT 페이지 수정">' +
+      '<p class="kicker" style="margin-bottom:0.25rem;">CONTACT · 연락처 화면</p>' +
+      '<h2 class="admin-panel-title">Let&#39;s Create <span class="serif-italic">Something Timeless.</span></h2>' +
+      '<p class="admin-panel-sub">CONTACT 페이지 문구, 연락처, 이력서 PDF를 수정합니다.</p>' +
+      '<div class="admin-form-grid-2">' +
+      '<div>' +
+      '<label class="admin-field-label">제목 첫 줄 · Let&#39;s Create</label>' +
       '<input type="text" class="admin-input" data-contact-field="titleRegular" value="' +
       escapeHtml(contact.titleRegular || '') +
       '" />' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">TITLE LINE 2 (ITALIC)</label>' +
+      '<label class="admin-field-label">제목 둘째 줄 (이탤릭) · Something Timeless.</label>' +
       '<input type="text" class="admin-input" data-contact-field="titleItalic" value="' +
       escapeHtml(contact.titleItalic || '') +
       '" />' +
       '</div>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">ENGLISH SUBTITLE</label>' +
+      '<label class="admin-field-label">영문 부제 · New stories begin with a conversation.</label>' +
       '<input type="text" class="admin-input" data-contact-field="englishSubtitle" value="' +
       escapeHtml(contact.englishSubtitle || '') +
       '" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label">KOREAN SUBTITLE</label>' +
+      '<label class="admin-field-label">한글 부제 · 새로운 아름다움을 함께 만들어가고 싶습니다.</label>' +
       '<input type="text" class="admin-input" data-contact-field="koreanSubtitle" value="' +
       escapeHtml(contact.koreanSubtitle || '') +
       '" />' +
@@ -1793,13 +1813,13 @@
       '" placeholder="name@example.com" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-contact-ighandle">INSTAGRAM HANDLE</label>' +
+      '<label class="admin-field-label" for="admin-contact-ighandle">INSTAGRAM 계정 (@아이디)</label>' +
       '<input type="text" id="admin-contact-ighandle" class="admin-input" data-contact-field="instagramHandle" value="' +
       escapeHtml(contact.instagramHandle || '') +
       '" placeholder="@hanseungyeon" />' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-contact-igurl">INSTAGRAM URL</label>' +
+      '<label class="admin-field-label" for="admin-contact-igurl">INSTAGRAM 링크 (URL)</label>' +
       '<input type="url" id="admin-contact-igurl" class="admin-input" data-contact-field="instagramUrl" value="' +
       escapeHtml(contact.instagramUrl || '') +
       '" placeholder="https://instagram.com/..." />' +
@@ -1811,60 +1831,28 @@
       '" placeholder="010-0000-0000" />' +
       '</div>' +
       '</div>' +
-      '</section>' +
-      '<section class="admin-panel">' +
-      '<h2 class="admin-panel-title">Photographer Bio &amp; Education</h2>' +
-      '<p class="admin-panel-sub">ABOUT 페이지의 작가 정보, 학력, 역량, 경력을 수정합니다.</p>' +
-      '<div class="admin-form-grid-2">' +
-      '<div>' +
-      '<label class="admin-field-label">PHOTOGRAPHER NAME</label>' +
-      '<input type="text" class="admin-input" data-about-field="name" value="' +
-      escapeHtml(about.name || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">ROLE / TITLE</label>' +
-      '<input type="text" class="admin-input" data-about-field="role" value="' +
-      escapeHtml(about.role || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">EDUCATION · SCHOOL</label>' +
-      '<input type="text" class="admin-input" data-edu-field="school" value="' +
-      escapeHtml(edu.school || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">EDUCATION · MAJOR</label>' +
-      '<input type="text" class="admin-input" data-edu-field="major" value="' +
-      escapeHtml(edu.major || '') +
-      '" />' +
-      '</div>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-about-bio">BIO PARAGRAPHS (줄바꿈으로 문단 구분)</label>' +
-      '<textarea id="admin-about-bio" class="admin-textarea" style="min-height:130px;">' +
-      escapeHtml(bioText) +
-      '</textarea>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-about-skills">PROFESSIONAL SKILLS (한 줄에 하나씩)</label>' +
-      '<textarea id="admin-about-skills" class="admin-textarea" style="min-height:110px;">' +
-      escapeHtml(skillsText) +
-      '</textarea>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-about-tools">TOOLS &amp; EQUIPMENT (한 줄에 하나씩)</label>' +
-      '<textarea id="admin-about-tools" class="admin-textarea" style="min-height:95px;">' +
-      escapeHtml(toolsText) +
-      '</textarea>' +
-      '</div>' +
       '<div class="admin-section-divider">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">' +
-      '<span class="admin-field-label" style="margin:0;">EXPERIENCE ITEMS</span>' +
-      '<button type="button" class="btn-outline admin-btn-sm" id="admin-add-exp-btn">+ ADD EXPERIENCE</button>' +
+      '<p class="admin-field-label">DOWNLOAD RESUME · 이력서 PDF</p>' +
+      '<div class="admin-preview-box" style="aspect-ratio:16/7;" data-drop-target="resume">' +
+      renderArchivalPlate(
+        resumeSrc ? contact.resumeFileName || '이력서 PDF 등록됨' : '이력서 PDF 파일',
+        resumeSrc ? '다운로드 활성화' : 'PDF 업로드 대기'
+      ) +
       '</div>' +
-      expCardsHtml +
+      '<div class="admin-dropzone" data-drop-target="resume">' +
+      '<input type="file" accept="application/pdf" data-file-target="resume" aria-label="이력서 PDF 업로드" />' +
+      '<p class="admin-dropzone-text">이력서 PDF 클릭 또는 끌어다 놓기</p>' +
+      '<p class="admin-dropzone-hint">PDF 파일을 올리면 DOWNLOAD RESUME 버튼이 활성화됩니다</p>' +
+      '</div>' +
+      '<div class="admin-field-row">' +
+      '<label class="admin-field-label" for="admin-resume-path">또는 PDF 파일 경로 (assets/documents/...)</label>' +
+      '<input type="text" id="admin-resume-path" class="admin-input" data-path-target="resume" value="' +
+      escapeHtml(isIdbRef(contact.resumeUrl) ? '' : contact.resumeUrl || '') +
+      '" placeholder="assets/documents/han-seungyeon-resume.pdf" />' +
+      '</div>' +
+      '<div class="admin-action-strip">' +
+      '<button type="button" class="admin-danger-link" data-clear-target="resume">이력서 PDF 삭제</button>' +
+      '</div>' +
       '</div>' +
       '</section>' +
       '</div>'
@@ -1877,11 +1865,13 @@
         '<button type="button" class="admin-danger-link" id="admin-confirm-reset">초기화 확인</button>' +
         '<button type="button" class="admin-danger-link" style="color:var(--text-muted);" id="admin-cancel-reset">취소</button>' +
         '</span>'
-      : '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-request-reset">RESET CHANGES</button>';
+      : '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-request-reset">기본값 초기화</button>';
 
     var tabContent = '';
-    if (state.adminTab === 'media') {
-      tabContent = renderAdminMediaTab();
+    if (state.adminTab === 'home') {
+      tabContent = renderAdminHomeTab();
+    } else if (state.adminTab === 'film') {
+      tabContent = renderAdminFilmTab();
     } else if (state.adminTab === 'works') {
       tabContent = renderAdminWorksTab();
     } else {
@@ -1893,7 +1883,7 @@
         '<span>' +
         escapeHtml(state.adminStatusMsg) +
         '</span>' +
-        '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" id="admin-dismiss-status">CLOSE</button>' +
+        '<button type="button" class="admin-danger-link" style="color:var(--text-muted);border-color:transparent;" id="admin-dismiss-status">닫기</button>' +
         '</div>'
       : '';
 
@@ -1905,26 +1895,30 @@
       '<h1 class="page-title" style="font-size:clamp(2.4rem,4.2vw,4rem);">Portfolio <span class="serif-italic">Admin.</span></h1>' +
       '</div>' +
       '<div class="admin-header-actions">' +
-      '<button type="button" class="btn-outline admin-btn-sm" id="admin-save-now-btn">SAVE CHANGES</button>' +
-      '<a href="#/home" class="btn-outline admin-btn-sm">VIEW LIVE SITE <span aria-hidden="true">→</span></a>' +
-      '<button type="button" class="btn-outline admin-btn-sm" id="admin-export-data-btn">EXPORT data.js <span aria-hidden="true">↓</span></button>' +
+      '<a href="#/home" class="btn-outline admin-btn-sm">사이트 보기 <span aria-hidden="true">→</span></a>' +
       resetControl +
-      '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-logout-btn">LOCK ADMIN</button>' +
       '</div>' +
       '</header>' +
       statusBanner +
       '<div class="admin-tabs" role="tablist">' +
       '<button type="button" class="admin-tab-btn' +
-      (state.adminTab === 'media' ? ' is-active' : '') +
-      '" data-admin-tab="media">FEATURED MEDIA &amp; COPY · 대표 사진·영상</button>' +
+      (state.adminTab === 'home' ? ' is-active' : '') +
+      '" data-admin-tab="home">HOME · 메인 사진</button>' +
+      '<button type="button" class="admin-tab-btn' +
+      (state.adminTab === 'film' ? ' is-active' : '') +
+      '" data-admin-tab="film">FILM · 영상</button>' +
       '<button type="button" class="admin-tab-btn' +
       (state.adminTab === 'works' ? ' is-active' : '') +
-      '" data-admin-tab="works">WORKS &amp; GALLERY · 작품 관리</button>' +
+      '" data-admin-tab="works">WORKS · 작품</button>' +
       '<button type="button" class="admin-tab-btn' +
       (state.adminTab === 'profile' ? ' is-active' : '') +
-      '" data-admin-tab="profile">PROFILE &amp; CONTACT · 소개·연락처</button>' +
+      '" data-admin-tab="profile">ABOUT · CONTACT</button>' +
       '</div>' +
       tabContent +
+      '<div class="admin-bottom-actions">' +
+      '<button type="button" class="btn-outline admin-bottom-btn" id="admin-save-now-btn">수정 완료</button>' +
+      '<button type="button" class="btn-outline btn-outline--muted admin-bottom-btn" id="admin-logout-btn">어드민 나가기</button>' +
+      '</div>' +
       '</section>'
     );
   }
@@ -2078,90 +2072,6 @@
     });
   }
 
-  function exportUpdatedDataJs() {
-    var exportConfig = deepClone(config);
-    var exportProjects = deepClone(projects);
-
-    var tasks = [];
-
-    function resolveExportValue(val, setter) {
-      if (!isIdbRef(val)) return;
-      var key = val.slice(6);
-      tasks.push(
-        getMediaBlob(key).then(function (blob) {
-          if (!blob) return;
-          return blobToDataUrl(blob).then(function (dataUrl) {
-            setter(dataUrl);
-          });
-        })
-      );
-    }
-
-    if (exportConfig.hero) {
-      resolveExportValue(exportConfig.hero.image, function (d) {
-        exportConfig.hero.image = d;
-      });
-    }
-    if (exportConfig.about) {
-      resolveExportValue(exportConfig.about.profileImage, function (d) {
-        exportConfig.about.profileImage = d;
-      });
-    }
-    if (exportConfig.film) {
-      resolveExportValue(exportConfig.film.videoUrl, function (d) {
-        exportConfig.film.videoUrl = d;
-      });
-      resolveExportValue(exportConfig.film.posterUrl, function (d) {
-        exportConfig.film.posterUrl = d;
-      });
-    }
-    if (exportConfig.contact) {
-      resolveExportValue(exportConfig.contact.resumeUrl, function (d) {
-        exportConfig.contact.resumeUrl = d;
-      });
-    }
-
-    exportProjects.forEach(function (proj) {
-      resolveExportValue(proj.coverImage, function (d) {
-        proj.coverImage = d;
-      });
-      if (Array.isArray(proj.gallery)) {
-        proj.gallery.forEach(function (pl) {
-          resolveExportValue(pl.src, function (d) {
-            pl.src = d;
-          });
-        });
-      }
-    });
-
-    Promise.all(tasks).then(function () {
-      var fileContent =
-        '/**\n' +
-        ' * HAN SEUNGYEON PHOTOGRAPHY — Exported Portfolio Data\n' +
-        ' * GitHub / Netlify 배포 시 기존 data.js 파일을 이 파일로 교체하세요.\n' +
-        ' */\n\n' +
-        'window.PORTFOLIO_CONFIG = ' +
-        JSON.stringify(exportConfig, null, 2) +
-        ';\n\n' +
-        'window.PORTFOLIO_PROJECTS = ' +
-        JSON.stringify(exportProjects, null, 2) +
-        ';\n';
-
-      var blob = new Blob([fileContent], { type: 'application/javascript;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'data.js';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function () {
-        URL.revokeObjectURL(url);
-      }, 1000);
-      refreshAdminView('업데이트된 data.js 파일을 다운로드했습니다. Netlify 배포 시 프로젝트의 data.js와 교체해 주세요.');
-    });
-  }
-
   function wireAdminGateEvents() {
     var form = document.getElementById('admin-page-gate-form');
     var input = document.getElementById('admin-page-passcode');
@@ -2198,7 +2108,8 @@
     if (saveNowBtn) {
       saveNowBtn.addEventListener('click', function () {
         saveOverrides();
-        refreshAdminView('모든 수정 사항이 저장되어 사이트에 즉시 반영되었습니다.');
+        refreshAdminView('수정이 완료되어 포트폴리오에 반영되었습니다.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     }
 
@@ -2208,11 +2119,6 @@
         setAdminAuthenticated(false);
         window.location.hash = '#/home';
       });
-    }
-
-    var exportBtn = document.getElementById('admin-export-data-btn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', exportUpdatedDataJs);
     }
 
     var reqResetBtn = document.getElementById('admin-request-reset');
@@ -2244,7 +2150,7 @@
           projects = deepClone(defaultProjects);
           state.adminSelectedProjectId = projects.length ? projects[0].id : '';
           state.confirmReset = false;
-          refreshAdminView('모든 변경 사항을 data.js 기본값으로 초기화했습니다.');
+          refreshAdminView('모든 변경 사항을 초기 기본값으로 되돌렸습니다.');
         });
       });
     }
@@ -2252,7 +2158,7 @@
     // Tab switching
     document.querySelectorAll('[data-admin-tab]').forEach(function (tabBtn) {
       tabBtn.addEventListener('click', function () {
-        state.adminTab = tabBtn.getAttribute('data-admin-tab') || 'media';
+        state.adminTab = tabBtn.getAttribute('data-admin-tab') || 'home';
         state.confirmDeleteProjectId = '';
         refreshAdminView();
       });

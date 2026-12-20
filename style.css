@@ -1854,9 +1854,23 @@ a.contact-value:hover {
   transition: border-color 200ms ease, opacity 200ms ease;
 }
 
+.admin-panel-head {
+  margin-bottom: 1.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-line);
+}
+
+.admin-panel-head .admin-panel-sub {
+  margin-bottom: 0;
+}
+
 .admin-preview-box--portrait {
   aspect-ratio: 3 / 4;
   max-height: 360px;
+}
+
+.admin-preview-box--video {
+  aspect-ratio: 16 / 9;
 }
 
 .admin-preview-box img,
@@ -2073,6 +2087,23 @@ a.contact-value:hover {
   font-family: var(--font-serif-kr);
   font-size: 0.8125rem;
   color: #8f3a2b;
+}
+
+.admin-bottom-actions {
+  margin-top: 3.5rem;
+  padding-top: 2.25rem;
+  border-top: 1px solid var(--border-line);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.admin-bottom-btn {
+  min-width: 180px;
+  justify-content: center;
+  text-align: center;
 }
 
 /* ==========================================================================
