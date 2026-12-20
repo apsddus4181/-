@@ -368,6 +368,40 @@
     return isIdbRef(raw) || isFsRef(raw);
   }
 
+  function getVideoEmbedInfo(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    var trimmed = rawUrl.trim();
+    if (!trimmed) return null;
+
+    var ytMatch = trimmed.match(
+      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+    );
+    if (ytMatch && ytMatch[1]) {
+      return {
+        provider: 'youtube',
+        embedUrl:
+          'https://www.youtube.com/embed/' +
+          ytMatch[1] +
+          '?rel=0&modestbranding=1&playsinline=1',
+      };
+    }
+
+    var vimeoMatch = trimmed.match(
+      /(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/
+    );
+    if (vimeoMatch && vimeoMatch[1]) {
+      return {
+        provider: 'vimeo',
+        embedUrl:
+          'https://player.vimeo.com/video/' +
+          vimeoMatch[1] +
+          '?title=0&byline=0&portrait=0',
+      };
+    }
+
+    return null;
+  }
+
   function formatTime(seconds) {
     if (!isFinite(seconds) || seconds < 0) return '00:00';
     var mins = Math.floor(seconds / 60);
@@ -909,9 +943,18 @@
     var film = config.film || {};
     var videoSrc = resolveMediaSrc(film.videoUrl);
     var posterSrc = resolveMediaSrc(film.posterUrl);
-    var hasVideo = Boolean(videoSrc);
+    var embedInfo = getVideoEmbedInfo(film.videoUrl);
+    var hasVideo = Boolean(embedInfo || videoSrc);
 
-    var playerInner = hasVideo
+    var playerInner = embedInfo
+      ? '<div class="film-aspect-box">' +
+        '<iframe class="film-embed-iframe" src="' +
+        escapeHtml(embedInfo.embedUrl) +
+        '" title="' +
+        escapeHtml((film.titleRegular || 'Through') + ' ' + (film.titleItalic || 'My Lens')) +
+        '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>' +
+        '</div>'
+      : hasVideo
       ? '<div class="film-aspect-box">' +
         '<video id="portfolio-film-video" class="film-video" playsinline preload="metadata"' +
         (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
@@ -1303,66 +1346,19 @@
       .map(function (plate, idx) {
         var ratioInfo = getFrameRatioInfo(plate.orientation, false);
         var frameModifier = 'spread-frame--ratio-' + ratioInfo.key;
-
-        if (ratioInfo.isWide) {
-          return (
-            '<div class="detail-wide-spread reveal-fade">' +
-            buildFrameMediaHtml(plate, idx, frameModifier) +
-            (plate.caption
-              ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
-              : '') +
-            '</div>'
-          );
-        }
-
-        var isReversed = idx % 2 === 1;
-        var pair = notePairs[idx % notePairs.length] || [];
-        var notesMarkup = pair
-          .filter(function (entry) {
-            return Boolean(entry.value);
-          })
-          .map(function (entry) {
-            return (
-              '<div class="detail-note-item">' +
-              '<h3 class="detail-note-label">' +
-              escapeHtml(entry.label) +
-              '</h3>' +
-              '<p class="detail-note-text">' +
-              escapeHtml(entry.value) +
-              '</p>' +
-              '</div>'
-            );
-          })
-          .join('');
-
-        if (hideCraftNotes) {
-          return (
-            '<div class="detail-wide-spread reveal-fade">' +
-            buildFrameMediaHtml(plate, idx, frameModifier) +
-            (plate.caption
-              ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
-              : '') +
-            '</div>'
-          );
-        }
+        var hasMultiGrid = getPlateImages(plate).length > 1 && plate.frameMode !== 'slide';
+        var spreadModifier =
+          ratioInfo.isWide || hasMultiGrid
+            ? 'detail-wide-spread--full'
+            : ratioInfo.key === '4-3' || ratioInfo.key === '3-2'
+            ? 'detail-wide-spread--landscape'
+            : 'detail-wide-spread--portrait';
 
         return (
-          '<div class="detail-zigzag' +
-          (isReversed ? ' is-reversed' : '') +
-          '">' +
-          '<div class="detail-zigzag-media ' +
-          (isReversed ? 'reveal-from-right' : 'reveal-from-left') +
-          '">' +
+          '<div class="detail-wide-spread ' +
+          spreadModifier +
+          ' reveal-fade">' +
           buildFrameMediaHtml(plate, idx, frameModifier) +
-          (plate.caption
-            ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
-            : '') +
-          '</div>' +
-          '<div class="detail-zigzag-notes reveal-fade reveal-delayed">' +
-          '<div class="detail-notes-block">' +
-          notesMarkup +
-          '</div>' +
-          '</div>' +
           '</div>'
         );
       })
@@ -1560,6 +1556,7 @@
   function renderAdminFilmTab() {
     var film = config.film || {};
     var filmSrc = resolveMediaSrc(film.videoUrl);
+    var filmEmbed = getVideoEmbedInfo(film.videoUrl);
     var posterSrc = resolveMediaSrc(film.posterUrl);
 
     return (
@@ -1573,24 +1570,28 @@
       '<div>' +
       '<p class="admin-field-label">FILM · 16:9 포트폴리오 영상</p>' +
       '<div class="admin-preview-box admin-preview-box--video" data-drop-target="film">' +
-      (filmSrc
+      (filmEmbed
+        ? '<iframe class="film-embed-iframe" src="' +
+          escapeHtml(filmEmbed.embedUrl) +
+          '" title="Film preview" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>'
+        : filmSrc
         ? '<video src="' +
           escapeHtml(filmSrc) +
           '" controls playsinline' +
           (posterSrc ? ' poster="' + escapeHtml(posterSrc) + '"' : '') +
           '></video>'
-        : renderArchivalPlate('FILM 영상 파일 업로드', '16:9 MP4 / WEBM')) +
+        : renderArchivalPlate('FILM 영상 파일 또는 링크 등록', '16:9 MP4 / YOUTUBE / VIMEO')) +
       '</div>' +
       '<div class="admin-dropzone" data-drop-target="film">' +
       '<input type="file" accept="video/mp4,video/webm,video/*" data-file-target="film" aria-label="FILM 영상 업로드" />' +
-      '<p class="admin-dropzone-text">영상 파일 클릭 또는 끌어다 놓기 (MP4 / WEBM)</p>' +
-      '<p class="admin-dropzone-hint">자동 재생 없이 16:9 플레이어에 바로 반영됩니다</p>' +
+      '<p class="admin-dropzone-text">영상 파일 클릭 또는 끌어다 놓기 (로컬 미리보기)</p>' +
+      '<p class="admin-dropzone-hint">모든 기기 반영·고화질 영상은 아래 YouTube / Vimeo 링크를 추천합니다</p>' +
       '</div>' +
       '<div class="admin-field-row">' +
-      '<label class="admin-field-label" for="admin-film-path">또는 영상 파일 경로 (assets/videos/...)</label>' +
+      '<label class="admin-field-label" for="admin-film-path">영상 링크 또는 파일 경로 (YouTube · Vimeo · MP4 URL · assets/videos/...)</label>' +
       '<input type="text" id="admin-film-path" class="admin-input" data-path-target="film" value="' +
       escapeHtml(isInternalRef(film.videoUrl) ? '' : film.videoUrl || '') +
-      '" placeholder="assets/videos/portfolio-film.mp4" />' +
+      '" placeholder="https://youtu.be/... 또는 assets/videos/portfolio-film.mp4" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
       '<button type="button" class="admin-danger-link" data-clear-target="film">영상 삭제</button>' +
