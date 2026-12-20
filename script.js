@@ -66,6 +66,7 @@
     adminStatusMsg: '',
     confirmReset: false,
     confirmDeleteProjectId: '',
+    workSlideTimers: [],
   };
 
   /* ------------------------------------------------------------------------
@@ -197,8 +198,43 @@
       if (parsed && parsed.config) {
         config = deepMerge(deepClone(defaultConfig), parsed.config);
       }
+      if (config && config.worksSection) {
+        config.worksSection.categories = ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
+      }
       if (parsed && Array.isArray(parsed.projects)) {
-        projects = parsed.projects;
+        var restoreTitleMap = {
+          PYGMALION: 'Pygmalion.',
+          REFLECTION: 'Romantic Reverie.',
+          'IN BLOOM': 'Timeless.',
+          BEYOND: 'Silent Poetry.',
+        };
+        var categoryMap = {
+          'FINE ART': 'PYGMALION',
+          DRESS: 'REFLECTION',
+          PORTRAIT: 'IN BLOOM',
+          DETAILS: 'BEYOND',
+        };
+        projects = parsed.projects.map(function (p) {
+          var next = p;
+          if (next && restoreTitleMap[next.title]) {
+            next.title = restoreTitleMap[next.title];
+          }
+          var upperCat = (next && next.category ? next.category : '').toUpperCase();
+          if (next && categoryMap[upperCat]) {
+            next.category = categoryMap[upperCat];
+            next.categoryLabel = categoryMap[upperCat];
+          }
+          if (
+            next &&
+            (next.id === 'beyond' ||
+              next.id === 'silent-poetry' ||
+              (next.category || '').trim().toUpperCase() === 'BEYOND' ||
+              (next.title || '').trim().toUpperCase() === 'BEYOND')
+          ) {
+            next.hideCraftNotes = true;
+          }
+          return next;
+        });
       }
       if (
         projects.length &&
@@ -459,17 +495,72 @@
           (project.coverOrientation === 'landscape' ? ' work-image-link--landscape' : '');
         var projectUrl = '#/works/' + encodeURIComponent(project.id);
         var coverSrc = resolveMediaSrc(project.coverImage);
+        var slideImages = [];
+        var seenSrc = {};
+        if (coverSrc && !seenSrc[coverSrc]) {
+          seenSrc[coverSrc] = true;
+          slideImages.push({
+            src: coverSrc,
+            alt: project.coverAlt || project.title,
+          });
+        }
+        if (Array.isArray(project.gallery)) {
+          project.gallery.forEach(function (plate, pIdx) {
+            var pSrc = resolveMediaSrc(plate && plate.src);
+            if (pSrc && !seenSrc[pSrc]) {
+              seenSrc[pSrc] = true;
+              slideImages.push({
+                src: pSrc,
+                alt: (plate && plate.alt) || project.title + ' ' + (pIdx + 1),
+              });
+            }
+          });
+        }
 
-        var mediaContent = coverSrc
-          ? '<img src="' +
-            escapeHtml(coverSrc) +
+        var mediaContent = '';
+        if (slideImages.length > 1) {
+          mediaContent =
+            '<div class="work-slideshow" data-work-slideshow>' +
+            slideImages
+              .map(function (img, sIdx) {
+                return (
+                  '<img src="' +
+                  escapeHtml(img.src) +
+                  '" alt="' +
+                  escapeHtml(img.alt) +
+                  '" class="work-slide-img' +
+                  (sIdx === 0 ? ' is-active' : '') +
+                  '" loading="' +
+                  (sIdx === 0 ? 'eager' : 'lazy') +
+                  '" />'
+                );
+              })
+              .join('') +
+            '<div class="work-slide-dots" aria-hidden="true">' +
+            slideImages
+              .map(function (_img, sIdx) {
+                return (
+                  '<span class="work-slide-dot' +
+                  (sIdx === 0 ? ' is-active' : '') +
+                  '"></span>'
+                );
+              })
+              .join('') +
+            '</div>' +
+            '</div>';
+        } else if (slideImages.length === 1) {
+          mediaContent =
+            '<img src="' +
+            escapeHtml(slideImages[0].src) +
             '" alt="' +
-            escapeHtml(project.coverAlt || project.title) +
-            '" loading="lazy" />'
-          : renderArchivalPlate(
-              project.title || 'Untitled Study',
-              'ARCHIVE PLATE ' + escapeHtml(project.number || String(index + 1).padStart(2, '0'))
-            );
+            escapeHtml(slideImages[0].alt) +
+            '" loading="lazy" />';
+        } else {
+          mediaContent = renderArchivalPlate(
+            project.title || 'Untitled Study',
+            'ARCHIVE PLATE ' + escapeHtml(project.number || String(index + 1).padStart(2, '0'))
+          );
+        }
 
         return (
           '<article class="' +
@@ -520,7 +611,7 @@
 
   function renderWorksSection(options) {
     var worksCfg = config.worksSection || {};
-    var categories = worksCfg.categories || ['ALL', 'DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS'];
+    var categories = worksCfg.categories || ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
     var isHomePreview = Boolean(options && options.homePreview);
     var filtered = isHomePreview
       ? projects.slice(0, 2)
@@ -704,7 +795,8 @@
     );
   }
 
-  function renderFilmSection() {
+  function renderFilmSection(options) {
+    var videoOnly = Boolean(options && options.videoOnly);
     var film = config.film || {};
     var videoSrc = resolveMediaSrc(film.videoUrl);
     var posterSrc = resolveMediaSrc(film.posterUrl);
@@ -738,6 +830,16 @@
           film.placeholderLabel || '16 : 9 MOTION ARCHIVE'
         ) +
         '</div>';
+
+    if (videoOnly) {
+      return (
+        '<section class="film-section film-section--home" aria-label="Portfolio Film">' +
+        '<div class="film-player-shell film-player-shell--home reveal-fade">' +
+        playerInner +
+        '</div>' +
+        '</section>'
+      );
+    }
 
     return (
       '<section class="film-section" aria-label="Portfolio Film">' +
@@ -876,6 +978,13 @@
     var prevProject = projects[(projectIndex - 1 + projects.length) % projects.length];
     var nextProject = projects[(projectIndex + 1) % projects.length];
     var details = project.details || {};
+    var hideCraftNotes = Boolean(
+      project.hideCraftNotes ||
+        project.id === 'beyond' ||
+        project.id === 'silent-poetry' ||
+        (project.category || '').trim().toUpperCase() === 'BEYOND' ||
+        (project.title || '').trim().toUpperCase() === 'BEYOND'
+    );
     var gallery = Array.isArray(project.gallery) ? project.gallery : [];
     var coverSrc = resolveMediaSrc(project.coverImage);
 
@@ -989,6 +1098,33 @@
           })
           .join('');
 
+        if (hideCraftNotes) {
+          return (
+            '<div class="detail-wide-spread reveal-fade">' +
+            '<button type="button" class="detail-plate-trigger" data-lightbox-index="' +
+            slideIdx +
+            '" aria-label="Open full-screen viewer for ' +
+            escapeHtml(plate.plateTitle || project.title) +
+            '">' +
+            '<div class="spread-frame ' +
+            frameModifier +
+            '">' +
+            plateVisual +
+            '</div>' +
+            '<div class="plate-caption-bar">' +
+            '<span class="plate-caption-title">' +
+            escapeHtml(plate.plateTitle || 'Plate ' + (idx + 1)) +
+            '</span>' +
+            '<span class="plate-caption-hint">Click to enlarge</span>' +
+            '</div>' +
+            '</button>' +
+            (plate.caption
+              ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
+              : '') +
+            '</div>'
+          );
+        }
+
         return (
           '<div class="detail-zigzag' +
           (isReversed ? ' is-reversed' : '') +
@@ -1027,17 +1163,19 @@
       })
       .join('');
 
-    var ledgerItems = [
-      { label: 'INTENT · 작품 제작 의도', value: details.intent },
-      { label: 'CONCEPT · 촬영 콘셉트', value: details.concept },
-      { label: 'LIGHTING · 조명 활용', value: details.lighting },
-      { label: 'DIRECTION · 인물 및 포즈 연출', value: details.direction },
-      { label: 'COLOR & RETOUCHING · 색보정 및 리터칭', value: details.colorRetouching },
-      { label: 'EQUIPMENT · 촬영 장비', value: details.equipment },
-      { label: 'ROLE · 직접 담당한 제작 역할', value: details.role },
-    ].filter(function (item) {
-      return Boolean(item.value);
-    });
+    var ledgerItems = hideCraftNotes
+      ? []
+      : [
+          { label: 'INTENT · 작품 제작 의도', value: details.intent },
+          { label: 'CONCEPT · 촬영 콘셉트', value: details.concept },
+          { label: 'LIGHTING · 조명 활용', value: details.lighting },
+          { label: 'DIRECTION · 인물 및 포즈 연출', value: details.direction },
+          { label: 'COLOR & RETOUCHING · 색보정 및 리터칭', value: details.colorRetouching },
+          { label: 'EQUIPMENT · 촬영 장비', value: details.equipment },
+          { label: 'ROLE · 직접 담당한 제작 역할', value: details.role },
+        ].filter(function (item) {
+          return Boolean(item.value);
+        });
 
     var ledgerHtml = ledgerItems.length
       ? '<section class="production-ledger reveal-fade" aria-label="Production Notes">' +
@@ -1538,7 +1676,7 @@
       '<div>' +
       '<label class="admin-field-label">필터 카테고리 (WORKS 탭 분류)</label>' +
       '<select class="admin-select" data-proj-field="category">' +
-      ['DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS']
+      ['PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND']
         .map(function (c) {
           return (
             '<option value="' +
@@ -1554,7 +1692,7 @@
       '</select>' +
       '</div>' +
       '<div>' +
-      '<label class="admin-field-label">표시 카테고리 문구 (예: DRESS EDITORIAL)</label>' +
+      '<label class="admin-field-label">표시 카테고리 문구 (예: PYGMALION)</label>' +
       '<input type="text" class="admin-input" data-proj-field="categoryLabel" value="' +
       escapeHtml(selected.categoryLabel || '') +
       '" />' +
@@ -1580,6 +1718,13 @@
       '</div>' +
       '<div style="margin-top:2.25rem;padding-top:1.75rem;border-top:1px solid var(--border-line);">' +
       '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 · Photography &amp; Craft Notes.</h3>' +
+      (selected.hideCraftNotes ||
+      selected.id === 'beyond' ||
+      selected.id === 'silent-poetry' ||
+      (selected.category || '').trim().toUpperCase() === 'BEYOND' ||
+      (selected.title || '').trim().toUpperCase() === 'BEYOND'
+        ? '<p class="admin-panel-sub" style="margin-top:0.35rem;">BEYOND 작품은 상세 페이지에서 Photography &amp; Craft Notes. 영역이 표시되지 않습니다.</p>'
+        : '') +
       '<div class="admin-form-grid-2" style="margin-top:1rem;">' +
       '<div>' +
       '<label class="admin-field-label">INTENT · 작품 제작 의도</label>' +
@@ -2271,8 +2416,8 @@
         var newProject = {
           id: newId,
           number: nextNum,
-          category: 'DRESS',
-          categoryLabel: 'DRESS EDITORIAL',
+          category: 'PYGMALION',
+          categoryLabel: 'PYGMALION',
           title: 'New Collection.',
           subtitle: 'A quiet study in light and grace.',
           description: '작품 설명을 입력해 주세요.',
@@ -2675,6 +2820,42 @@
     });
   }
 
+  function clearWorkSlideshows() {
+    if (state.workSlideTimers && state.workSlideTimers.length) {
+      state.workSlideTimers.forEach(function (timerId) {
+        clearInterval(timerId);
+      });
+    }
+    state.workSlideTimers = [];
+  }
+
+  function setupWorkSlideshows() {
+    clearWorkSlideshows();
+    var shows = document.querySelectorAll('[data-work-slideshow]');
+    if (!shows.length) return;
+
+    shows.forEach(function (container) {
+      var slides = container.querySelectorAll('.work-slide-img');
+      if (slides.length < 2) return;
+      var dots = container.querySelectorAll('.work-slide-dot');
+      var currentIdx = 0;
+
+      var timerId = window.setInterval(function () {
+        if (!document.body.contains(container)) {
+          clearInterval(timerId);
+          return;
+        }
+        slides[currentIdx].classList.remove('is-active');
+        if (dots[currentIdx]) dots[currentIdx].classList.remove('is-active');
+        currentIdx = (currentIdx + 1) % slides.length;
+        slides[currentIdx].classList.add('is-active');
+        if (dots[currentIdx]) dots[currentIdx].classList.add('is-active');
+      }, 5000);
+
+      state.workSlideTimers.push(timerId);
+    });
+  }
+
   function wireWorksFilter() {
     var filterButtons = document.querySelectorAll('.filter-btn');
     var worksListEl = document.getElementById('works-list');
@@ -2692,6 +2873,7 @@
         });
 
         worksListEl.innerHTML = renderWorksListMarkup(getFilteredProjects(nextCategory));
+        setupWorkSlideshows();
         setupRevealAnimations();
       });
     });
@@ -2821,6 +3003,7 @@
   }
 
   function renderCurrentRoute() {
+    clearWorkSlideshows();
     var route = parseRoute();
     updateActiveNav(route.name);
 
@@ -2830,6 +3013,7 @@
         '<div class="view-transition">' +
         renderHeroSection() +
         renderWorksSection({ id: 'home-works', standalone: false, homePreview: true }) +
+        renderFilmSection({ videoOnly: true }) +
         '</div>';
     } else if (route.name === 'works') {
       html =
@@ -2863,6 +3047,7 @@
       wireFilmControls();
       wireResumePendingNotice();
       wireProjectLightboxTriggers();
+      setupWorkSlideshows();
       setupRevealAnimations();
     }
   }

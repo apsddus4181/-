@@ -31,7 +31,7 @@ window.PORTFOLIO_CONFIG = {
     kicker: 'THE PHOTOGRAPHIC COLLECTION',
     titleRegular: 'Selected',
     titleItalic: 'Works.',
-    categories: ['ALL', 'DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS'],
+    categories: ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'],
   },
 
   about: {
@@ -125,15 +125,15 @@ window.PORTFOLIO_CONFIG = {
 /**
  * 작품 목록 데이터
  * - 작품을 제한 없이 추가할 수 있습니다.
- * - category 값은 'DRESS', 'FINE ART', 'PORTRAIT', 'DETAILS' 중 하나를 사용하세요.
+ * - category 값은 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND' 중 하나를 사용하세요.
  * - coverImage 및 gallery[].src에 실제 파일 경로(예: 'assets/images/projects/pygmalion-01.jpg')를 넣으면 사진이 표시됩니다.
  */
 window.PORTFOLIO_PROJECTS = [
   {
     id: 'pygmalion',
     number: '01',
-    category: 'FINE ART',
-    categoryLabel: 'FINE ART',
+    category: 'PYGMALION',
+    categoryLabel: 'PYGMALION',
     title: 'Pygmalion.',
     subtitle: 'The beauty of an imagined love.',
     description:
@@ -183,8 +183,8 @@ window.PORTFOLIO_PROJECTS = [
   {
     id: 'romantic-reverie',
     number: '02',
-    category: 'DRESS',
-    categoryLabel: 'DRESS EDITORIAL',
+    category: 'REFLECTION',
+    categoryLabel: 'REFLECTION',
     title: 'Romantic Reverie.',
     subtitle: 'A moment of timeless elegance.',
     description:
@@ -233,8 +233,8 @@ window.PORTFOLIO_PROJECTS = [
   {
     id: 'timeless',
     number: '03',
-    category: 'PORTRAIT',
-    categoryLabel: 'PORTRAIT',
+    category: 'IN BLOOM',
+    categoryLabel: 'IN BLOOM',
     title: 'Timeless.',
     subtitle: 'Beauty beyond time.',
     description:
@@ -276,8 +276,8 @@ window.PORTFOLIO_PROJECTS = [
   {
     id: 'silent-poetry',
     number: '04',
-    category: 'DETAILS',
-    categoryLabel: 'DETAILS',
+    category: 'BEYOND',
+    categoryLabel: 'BEYOND',
     title: 'Silent Poetry.',
     subtitle: 'The poetry of quiet moments.',
     description:
@@ -285,6 +285,7 @@ window.PORTFOLIO_PROJECTS = [
     coverImage: '',
     coverAlt: 'Silent Poetry detail study cover',
     coverOrientation: 'portrait',
+    hideCraftNotes: true,
     details: {
       intent:
         '전체적인 인물 컷에서 놓치기 쉬운 손짓, 패브릭의 주름, 빛이 스치는 찰나의 질감을 시적인 시선으로 수집한 디테일 연구입니다.',
