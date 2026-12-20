@@ -767,16 +767,25 @@ input:focus-visible {
   position: relative;
   width: 100%;
   height: 100%;
+  background-color: var(--bg-secondary);
 }
 
-.work-slide-img {
+.work-slide-img,
+.work-image-link .work-slide-img,
+.spread-frame .work-slide-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   opacity: 0;
-  transition: opacity 900ms var(--ease-editorial), transform 950ms var(--ease-editorial);
+  transition: opacity 900ms var(--ease-editorial);
+}
+
+.work-image-link:hover .work-slide-img,
+.detail-plate-trigger:hover .spread-frame .work-slide-img {
+  transform: none;
 }
 
 .work-slide-img.is-active {
