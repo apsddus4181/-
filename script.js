@@ -273,6 +273,21 @@
   }
 
   function saveOverrides() {
+    projects.forEach(function (p) {
+      if (isBeyondProject(p)) {
+        p.hideCraftNotes = true;
+        p.subtitle = '';
+        p.description = '';
+        p.details = {};
+        if (Array.isArray(p.gallery)) {
+          p.gallery.forEach(function (pl) {
+            if (!pl) return;
+            pl.plateTitle = '';
+            pl.caption = '';
+          });
+        }
+      }
+    });
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
@@ -458,6 +473,17 @@
       : { key: '3-4', label: '3:4', isWide: false };
   }
 
+  function isBeyondProject(p) {
+    if (!p) return false;
+    return Boolean(
+      p.hideCraftNotes ||
+        p.id === 'beyond' ||
+        p.id === 'silent-poetry' ||
+        (p.category || '').trim().toUpperCase() === 'BEYOND' ||
+        (p.title || '').trim().toUpperCase() === 'BEYOND'
+    );
+  }
+
   function buildRatioOptionsHtml(currentValue, isCover) {
     var currentKey = getFrameRatioInfo(currentValue, isCover).key;
     return FRAME_RATIO_OPTIONS.map(function (opt) {
@@ -618,9 +644,75 @@
     );
   }
 
-  function renderWorksListMarkup(filtered) {
+  function renderWorksListMarkup(filtered, options) {
     if (!filtered.length) {
       return '<p class="works-empty">No works currently catalogued in this category.</p>';
+    }
+
+    var isHomePreview = Boolean(options && options.homePreview);
+    if (!isHomePreview && (state.activeCategory || '').toUpperCase() === 'BEYOND') {
+      var beyondSlides = [];
+      var beyondCards = [];
+      filtered.forEach(function (project) {
+        var coverSrc = resolveMediaSrc(project.coverImage);
+        if (coverSrc) {
+          var coverIdx = beyondSlides.length;
+          beyondSlides.push({
+            src: coverSrc,
+            alt: project.coverAlt || 'BEYOND',
+            title: '',
+            caption: '',
+          });
+          var cRatio = getFrameRatioInfo(project.coverOrientation, true);
+          beyondCards.push(
+            '<button type="button" class="beyond-photo-card beyond-photo-card--ratio-' +
+              cRatio.key +
+              '" data-lightbox-index="' +
+              coverIdx +
+              '" aria-label="Open photo in full-screen viewer">' +
+              '<img src="' +
+              escapeHtml(coverSrc) +
+              '" alt="' +
+              escapeHtml(project.coverAlt || 'BEYOND') +
+              '" loading="lazy" />' +
+              '</button>'
+          );
+        }
+        if (Array.isArray(project.gallery)) {
+          project.gallery.forEach(function (plate) {
+            var pRatio = getFrameRatioInfo(plate && plate.orientation, false);
+            getPlateImages(plate).forEach(function (rawSrc) {
+              var resolved = resolveMediaSrc(rawSrc);
+              if (!resolved) return;
+              var slideIdx = beyondSlides.length;
+              beyondSlides.push({
+                src: resolved,
+                alt: (plate && plate.alt) || 'BEYOND',
+                title: '',
+                caption: '',
+              });
+              beyondCards.push(
+                '<button type="button" class="beyond-photo-card beyond-photo-card--ratio-' +
+                  pRatio.key +
+                  '" data-lightbox-index="' +
+                  slideIdx +
+                  '" aria-label="Open photo in full-screen viewer">' +
+                  '<img src="' +
+                  escapeHtml(resolved) +
+                  '" alt="' +
+                  escapeHtml((plate && plate.alt) || 'BEYOND') +
+                  '" loading="lazy" />' +
+                  '</button>'
+              );
+            });
+          });
+        }
+      });
+      state.lightboxSlides = beyondSlides;
+      if (!beyondCards.length) {
+        return '<p class="works-empty">No photos currently uploaded in BEYOND.</p>';
+      }
+      return '<div class="beyond-photo-gallery reveal-fade">' + beyondCards.join('') + '</div>';
     }
 
     return filtered
@@ -735,13 +827,15 @@
           escapeHtml(project.title) +
           '</a>' +
           '</h3>' +
-          '<div class="hairline-rule work-divider" aria-hidden="true"></div>' +
-          '<p class="work-subtitle">' +
-          escapeHtml(project.subtitle || '') +
-          '</p>' +
-          '<p class="work-description">' +
-          escapeHtml(project.description || '') +
-          '</p>' +
+          (isBeyondProject(project)
+            ? ''
+            : '<div class="hairline-rule work-divider" aria-hidden="true"></div>' +
+              '<p class="work-subtitle">' +
+              escapeHtml(project.subtitle || '') +
+              '</p>' +
+              '<p class="work-description">' +
+              escapeHtml(project.description || '') +
+              '</p>') +
           '<a href="' +
           projectUrl +
           '" class="text-link-arrow">VIEW PROJECT <span aria-hidden="true">→</span></a>' +
@@ -807,7 +901,7 @@
       '</header>' +
       filterBarHtml +
       '<div class="works-list" id="works-list">' +
-      renderWorksListMarkup(filtered) +
+      renderWorksListMarkup(filtered, { homePreview: isHomePreview }) +
       '</div>' +
       moreLinkHtml +
       '</section>'
@@ -1130,13 +1224,8 @@
     var prevProject = projects[(projectIndex - 1 + projects.length) % projects.length];
     var nextProject = projects[(projectIndex + 1) % projects.length];
     var details = project.details || {};
-    var hideCraftNotes = Boolean(
-      project.hideCraftNotes ||
-        project.id === 'beyond' ||
-        project.id === 'silent-poetry' ||
-        (project.category || '').trim().toUpperCase() === 'BEYOND' ||
-        (project.title || '').trim().toUpperCase() === 'BEYOND'
-    );
+    var isBeyond = isBeyondProject(project);
+    var hideCraftNotes = isBeyond;
     var gallery = Array.isArray(project.gallery) ? project.gallery : [];
     var coverSrc = resolveMediaSrc(project.coverImage);
 
@@ -1144,8 +1233,8 @@
       {
         src: coverSrc,
         alt: project.coverAlt || project.title,
-        title: project.title + ' — Key Plate',
-        caption: project.description || project.subtitle || '',
+        title: isBeyond ? '' : project.title + ' — Key Plate',
+        caption: isBeyond ? '' : project.description || project.subtitle || '',
       },
     ];
     var plateStartSlideIdx = [];
@@ -1159,18 +1248,19 @@
             alt:
               (item.alt || project.title) +
               (itemImgs.length > 1 ? ' (' + (iIdx + 1) + '/' + itemImgs.length + ')' : ''),
-            title:
-              (item.plateTitle || project.title + ' Plate ' + (gIdx + 1)) +
-              (itemImgs.length > 1 ? ' · ' + (iIdx + 1) + '/' + itemImgs.length : ''),
-            caption: item.caption || '',
+            title: isBeyond
+              ? ''
+              : (item.plateTitle || project.title + ' Plate ' + (gIdx + 1)) +
+                (itemImgs.length > 1 ? ' · ' + (iIdx + 1) + '/' + itemImgs.length : ''),
+            caption: isBeyond ? '' : item.caption || '',
           });
         });
       } else {
         slides.push({
           src: '',
           alt: item.alt || project.title,
-          title: item.plateTitle || project.title,
-          caption: item.caption || '',
+          title: isBeyond ? '' : item.plateTitle || project.title,
+          caption: isBeyond ? '' : item.caption || '',
         });
       }
     });
@@ -1225,13 +1315,14 @@
         (plate.plateTitle || (ratioInfo.isWide ? 'Wide Editorial Spread' : 'Plate ' + (idx + 1))) +
         (resolvedImages.length > 1 ? ' · ' + resolvedImages.length + ' PHOTOS' : '');
 
-      var captionBar =
-        '<div class="plate-caption-bar">' +
-        '<span class="plate-caption-title">' +
-        escapeHtml(captionTitle) +
-        '</span>' +
-        '<span class="plate-caption-hint">Click to enlarge</span>' +
-        '</div>';
+      var captionBar = isBeyond
+        ? ''
+        : '<div class="plate-caption-bar">' +
+          '<span class="plate-caption-title">' +
+          escapeHtml(captionTitle) +
+          '</span>' +
+          '<span class="plate-caption-hint">Click to enlarge</span>' +
+          '</div>';
 
       if (resolvedImages.length > 1 && plate.frameMode === 'slide') {
         var slideshowHtml =
@@ -1412,15 +1503,17 @@
       escapeHtml(project.categoryLabel || project.category || '') +
       '</p>' +
       '<h1 class="detail-title">' +
-      escapeHtml(project.title) +
+      escapeHtml(isBeyond ? 'BEYOND' : project.title) +
       '</h1>' +
-      '<p class="detail-subtitle">' +
-      escapeHtml(project.subtitle || '') +
-      '</p>' +
-      '<div class="hairline-rule hairline-rule--centered" aria-hidden="true"></div>' +
-      '<p class="detail-lead-kr">' +
-      escapeHtml(project.description || '') +
-      '</p>' +
+      (isBeyond
+        ? ''
+        : '<p class="detail-subtitle">' +
+          escapeHtml(project.subtitle || '') +
+          '</p>' +
+          '<div class="hairline-rule hairline-rule--centered" aria-hidden="true"></div>' +
+          '<p class="detail-lead-kr">' +
+          escapeHtml(project.description || '') +
+          '</p>') +
       '</header>' +
       '<div class="detail-cover-wrap reveal-fade">' +
       '<button type="button" class="detail-plate-trigger" data-lightbox-index="0" aria-label="Open cover photograph in full-screen viewer">' +
@@ -1429,12 +1522,14 @@
       '">' +
       coverVisual +
       '</div>' +
-      '<div class="plate-caption-bar">' +
-      '<span class="plate-caption-title">COLLECTION ' +
-      escapeHtml(project.number || '') +
-      ' · KEY PLATE</span>' +
-      '<span class="plate-caption-hint">Click to enlarge</span>' +
-      '</div>' +
+      (isBeyond
+        ? ''
+        : '<div class="plate-caption-bar">' +
+          '<span class="plate-caption-title">COLLECTION ' +
+          escapeHtml(project.number || '') +
+          ' · KEY PLATE</span>' +
+          '<span class="plate-caption-hint">Click to enlarge</span>' +
+          '</div>') +
       '</button>' +
       '</div>' +
       '<section class="detail-spreads" aria-label="Project Gallery">' +
@@ -1705,6 +1800,7 @@
     var coverSrc = resolveMediaSrc(selected.coverImage);
     var gallery = Array.isArray(selected.gallery) ? selected.gallery : [];
     var details = selected.details || {};
+    var isSelectedBeyond = isBeyondProject(selected);
 
     var platesHtml = gallery.length
       ? gallery
@@ -1785,24 +1881,33 @@
               '</div>' +
               '</div>' +
               '<div>' +
-              '<div class="admin-form-grid-2">' +
-              '<div>' +
-              '<label class="admin-field-label">상세 사진 제목 (Plate Title)</label>' +
-              '<input type="text" class="admin-input" data-plate-field="plateTitle" data-plate-idx="' +
-              idx +
-              '" value="' +
-              escapeHtml(plate.plateTitle || '') +
-              '" />' +
-              '</div>' +
-              '<div>' +
-              '<label class="admin-field-label">프레임 비율</label>' +
-              '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
-              idx +
-              '">' +
-              buildRatioOptionsHtml(plate.orientation, false) +
-              '</select>' +
-              '</div>' +
-              '</div>' +
+              (isSelectedBeyond
+                ? '<div class="admin-field-row" style="margin-top:0;">' +
+                  '<label class="admin-field-label">프레임 비율</label>' +
+                  '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
+                  idx +
+                  '">' +
+                  buildRatioOptionsHtml(plate.orientation, false) +
+                  '</select>' +
+                  '</div>'
+                : '<div class="admin-form-grid-2">' +
+                  '<div>' +
+                  '<label class="admin-field-label">상세 사진 제목 (Plate Title)</label>' +
+                  '<input type="text" class="admin-input" data-plate-field="plateTitle" data-plate-idx="' +
+                  idx +
+                  '" value="' +
+                  escapeHtml(plate.plateTitle || '') +
+                  '" />' +
+                  '</div>' +
+                  '<div>' +
+                  '<label class="admin-field-label">프레임 비율</label>' +
+                  '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
+                  idx +
+                  '">' +
+                  buildRatioOptionsHtml(plate.orientation, false) +
+                  '</select>' +
+                  '</div>' +
+                  '</div>') +
               '<div class="admin-field-row">' +
               '<label class="admin-field-label">프레임 표시 방식 (2장 이상일 때)</label>' +
               '<select class="admin-select" data-plate-field="frameMode" data-plate-idx="' +
@@ -1816,14 +1921,16 @@
               '>슬라이드 보기 (5초 자동 전환)</option>' +
               '</select>' +
               '</div>' +
-              '<div class="admin-field-row">' +
-              '<label class="admin-field-label">사진 아래 설명 (Caption)</label>' +
-              '<input type="text" class="admin-input" data-plate-field="caption" data-plate-idx="' +
-              idx +
-              '" value="' +
-              escapeHtml(plate.caption || '') +
-              '" />' +
-              '</div>' +
+              (isSelectedBeyond
+                ? ''
+                : '<div class="admin-field-row">' +
+                  '<label class="admin-field-label">사진 아래 설명 (Caption)</label>' +
+                  '<input type="text" class="admin-input" data-plate-field="caption" data-plate-idx="' +
+                  idx +
+                  '" value="' +
+                  escapeHtml(plate.caption || '') +
+                  '" />' +
+                  '</div>') +
               '<div class="admin-field-row">' +
               '<label class="admin-field-label">파일 경로로 사진 추가 (assets/images/projects/...)</label>' +
               '<div class="admin-path-add-row">' +
@@ -1927,110 +2034,105 @@
       '</div>' +
       '</div>' +
       '</div>' +
-      '<div class="admin-form-grid-2">' +
-      '<div>' +
-      '<label class="admin-field-label">작품 번호 (예: 01)</label>' +
-      '<input type="text" class="admin-input" data-proj-field="number" value="' +
-      escapeHtml(selected.number || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">필터 카테고리 (WORKS 탭 분류)</label>' +
-      '<select class="admin-select" data-proj-field="category">' +
-      ['PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND']
-        .map(function (c) {
-          return (
-            '<option value="' +
-            c +
-            '"' +
-            ((selected.category || '').toUpperCase() === c ? ' selected' : '') +
-            '>' +
-            c +
-            '</option>'
-          );
-        })
-        .join('') +
-      '</select>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">표시 카테고리 문구 (예: PYGMALION)</label>' +
-      '<input type="text" class="admin-input" data-proj-field="categoryLabel" value="' +
-      escapeHtml(selected.categoryLabel || '') +
-      '" />' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">작품 제목 (영문)</label>' +
-      '<input type="text" class="admin-input" data-proj-field="title" value="' +
-      escapeHtml(selected.title || '') +
-      '" />' +
-      '</div>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label">작품 영문 부제 (이탤릭)</label>' +
-      '<input type="text" class="admin-input" data-proj-field="subtitle" value="' +
-      escapeHtml(selected.subtitle || '') +
-      '" />' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label">작품 한글 설명</label>' +
-      '<textarea class="admin-textarea" data-proj-field="description">' +
-      escapeHtml(selected.description || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div style="margin-top:2.25rem;padding-top:1.75rem;border-top:1px solid var(--border-line);">' +
-      '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 · Photography &amp; Craft Notes.</h3>' +
-      (selected.hideCraftNotes ||
-      selected.id === 'beyond' ||
-      selected.id === 'silent-poetry' ||
-      (selected.category || '').trim().toUpperCase() === 'BEYOND' ||
-      (selected.title || '').trim().toUpperCase() === 'BEYOND'
-        ? '<p class="admin-panel-sub" style="margin-top:0.35rem;">BEYOND 작품은 상세 페이지에서 Photography &amp; Craft Notes. 영역이 표시되지 않습니다.</p>'
-        : '') +
-      '<div class="admin-form-grid-2" style="margin-top:1rem;">' +
-      '<div>' +
-      '<label class="admin-field-label">INTENT · 작품 제작 의도</label>' +
-      '<textarea class="admin-textarea" data-detail-field="intent">' +
-      escapeHtml(details.intent || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">CONCEPT · 촬영 콘셉트</label>' +
-      '<textarea class="admin-textarea" data-detail-field="concept">' +
-      escapeHtml(details.concept || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">LIGHTING · 조명 활용</label>' +
-      '<textarea class="admin-textarea" data-detail-field="lighting">' +
-      escapeHtml(details.lighting || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">DIRECTION · 인물 및 포즈 연출</label>' +
-      '<textarea class="admin-textarea" data-detail-field="direction">' +
-      escapeHtml(details.direction || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">COLOR &amp; RETOUCHING · 색보정 및 리터칭</label>' +
-      '<textarea class="admin-textarea" data-detail-field="colorRetouching">' +
-      escapeHtml(details.colorRetouching || '') +
-      '</textarea>' +
-      '</div>' +
-      '<div>' +
-      '<label class="admin-field-label">EQUIPMENT · 촬영 장비</label>' +
-      '<textarea class="admin-textarea" data-detail-field="equipment">' +
-      escapeHtml(details.equipment || '') +
-      '</textarea>' +
-      '</div>' +
-      '</div>' +
-      '<div class="admin-field-row">' +
-      '<label class="admin-field-label">ROLE · 직접 담당한 제작 역할</label>' +
-      '<input type="text" class="admin-input" data-detail-field="role" value="' +
-      escapeHtml(details.role || '') +
-      '" />' +
-      '</div>' +
-      '</div>' +
+      (isSelectedBeyond
+        ? '<p class="admin-panel-sub" style="margin-bottom:0;">BEYOND는 사진 전용 섹션입니다. 사진 업로드·비율·표시 방식만 저장되며 설명, 제목, 노트는 입력·표시되지 않습니다.</p>'
+        : '<div class="admin-form-grid-2">' +
+          '<div>' +
+          '<label class="admin-field-label">작품 번호 (예: 01)</label>' +
+          '<input type="text" class="admin-input" data-proj-field="number" value="' +
+          escapeHtml(selected.number || '') +
+          '" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">필터 카테고리 (WORKS 탭 분류)</label>' +
+          '<select class="admin-select" data-proj-field="category">' +
+          ['PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND']
+            .map(function (c) {
+              return (
+                '<option value="' +
+                c +
+                '"' +
+                ((selected.category || '').toUpperCase() === c ? ' selected' : '') +
+                '>' +
+                c +
+                '</option>'
+              );
+            })
+            .join('') +
+          '</select>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">표시 카테고리 문구 (예: PYGMALION)</label>' +
+          '<input type="text" class="admin-input" data-proj-field="categoryLabel" value="' +
+          escapeHtml(selected.categoryLabel || '') +
+          '" />' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">작품 제목 (영문)</label>' +
+          '<input type="text" class="admin-input" data-proj-field="title" value="' +
+          escapeHtml(selected.title || '') +
+          '" />' +
+          '</div>' +
+          '</div>' +
+          '<div class="admin-field-row">' +
+          '<label class="admin-field-label">작품 영문 부제 (이탤릭)</label>' +
+          '<input type="text" class="admin-input" data-proj-field="subtitle" value="' +
+          escapeHtml(selected.subtitle || '') +
+          '" />' +
+          '</div>' +
+          '<div class="admin-field-row">' +
+          '<label class="admin-field-label">작품 한글 설명</label>' +
+          '<textarea class="admin-textarea" data-proj-field="description">' +
+          escapeHtml(selected.description || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div style="margin-top:2.25rem;padding-top:1.75rem;border-top:1px solid var(--border-line);">' +
+          '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 · Photography &amp; Craft Notes.</h3>' +
+          '<div class="admin-form-grid-2" style="margin-top:1rem;">' +
+          '<div>' +
+          '<label class="admin-field-label">INTENT · 작품 제작 의도</label>' +
+          '<textarea class="admin-textarea" data-detail-field="intent">' +
+          escapeHtml(details.intent || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">CONCEPT · 촬영 콘셉트</label>' +
+          '<textarea class="admin-textarea" data-detail-field="concept">' +
+          escapeHtml(details.concept || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">LIGHTING · 조명 활용</label>' +
+          '<textarea class="admin-textarea" data-detail-field="lighting">' +
+          escapeHtml(details.lighting || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">DIRECTION · 인물 및 포즈 연출</label>' +
+          '<textarea class="admin-textarea" data-detail-field="direction">' +
+          escapeHtml(details.direction || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">COLOR &amp; RETOUCHING · 색보정 및 리터칭</label>' +
+          '<textarea class="admin-textarea" data-detail-field="colorRetouching">' +
+          escapeHtml(details.colorRetouching || '') +
+          '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="admin-field-label">EQUIPMENT · 촬영 장비</label>' +
+          '<textarea class="admin-textarea" data-detail-field="equipment">' +
+          escapeHtml(details.equipment || '') +
+          '</textarea>' +
+          '</div>' +
+          '</div>' +
+          '<div class="admin-field-row">' +
+          '<label class="admin-field-label">ROLE · 직접 담당한 제작 역할</label>' +
+          '<input type="text" class="admin-input" data-detail-field="role" value="' +
+          escapeHtml(details.role || '') +
+          '" />' +
+          '</div>' +
+          '</div>') +
       '<div style="margin-top:2.5rem;padding-top:2rem;border-top:1px solid var(--border-line);">' +
       '<h3 class="admin-panel-title" style="font-size:1.35rem;">상세 페이지 갤러리 사진 (' +
       gallery.length +
@@ -3366,7 +3468,10 @@
           other.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
         });
 
-        worksListEl.innerHTML = renderWorksListMarkup(getFilteredProjects(nextCategory));
+        worksListEl.innerHTML = renderWorksListMarkup(getFilteredProjects(nextCategory), {
+          homePreview: false,
+        });
+        wireProjectLightboxTriggers();
         setupWorkSlideshows();
         setupRevealAnimations();
       });

@@ -520,6 +520,14 @@ async function publishPortfolio(rawConfig, rawProjects, getLocalBlob, onProgress
       }
     }
 
+    const isBeyond = Boolean(
+      proj.hideCraftNotes ||
+        safeProjectId === 'beyond' ||
+        safeProjectId === 'silent-poetry' ||
+        String(proj.category || '').trim().toUpperCase() === 'BEYOND' ||
+        String(proj.title || '').trim().toUpperCase() === 'BEYOND'
+    );
+
     notify('작품 정보를 저장하는 중... (' + (i + 1) + '/' + limitedProjects.length + ')');
     const payload = {
       id: safeProjectId,
@@ -527,13 +535,14 @@ async function publishPortfolio(rawConfig, rawProjects, getLocalBlob, onProgress
       category: clampStr(proj.category, 40),
       categoryLabel: clampStr(proj.categoryLabel, 60),
       title: clampStr(proj.title, 120),
-      subtitle: clampStr(proj.subtitle, 240),
+      subtitle: isBeyond ? '' : clampStr(proj.subtitle, 240),
       year: clampStr(proj.year, 20),
       coverImage: clampStr(isIdbRef(proj.coverImage) ? '' : proj.coverImage, 2000),
       coverAlt: clampStr(proj.coverAlt, 300),
       coverOrientation: clampStr(proj.coverOrientation || 'portrait', 40),
-      description: clampStr(proj.description, 4000),
-      details: proj.details && typeof proj.details === 'object' ? proj.details : {},
+      description: isBeyond ? '' : clampStr(proj.description, 4000),
+      details:
+        !isBeyond && proj.details && typeof proj.details === 'object' ? proj.details : {},
       gallery: gallery.map(function (pl) {
         return {
           src: clampStr(isIdbRef(pl.src) ? '' : pl.src, 2000),
@@ -545,11 +554,11 @@ async function publishPortfolio(rawConfig, rawProjects, getLocalBlob, onProgress
           frameMode: pl.frameMode === 'slide' ? 'slide' : 'grid',
           alt: clampStr(pl.alt, 300),
           orientation: clampStr(pl.orientation || 'portrait', 40),
-          plateTitle: clampStr(pl.plateTitle, 200),
-          caption: clampStr(pl.caption, 1000),
+          plateTitle: isBeyond ? '' : clampStr(pl.plateTitle, 200),
+          caption: isBeyond ? '' : clampStr(pl.caption, 1000),
         };
       }),
-      hideCraftNotes: Boolean(proj.hideCraftNotes),
+      hideCraftNotes: Boolean(isBeyond || proj.hideCraftNotes),
       sortIndex: i,
       updatedBy: uid,
       updatedAt: serverTimestamp(),
