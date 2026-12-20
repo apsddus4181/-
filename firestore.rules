@@ -1,0 +1,277 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'apsddus4181@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (
+          isSignedIn()
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // ------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // ------------------------------------------------------------------------
+    function isValidPortfolioSite(data) {
+      return data.keys().hasAll([
+          'site',
+          'hero',
+          'worksSection',
+          'about',
+          'film',
+          'contact',
+          'projectOrder',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'site',
+          'hero',
+          'worksSection',
+          'about',
+          'film',
+          'contact',
+          'projectOrder',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.site is map
+        && data.hero is map
+        && data.worksSection is map
+        && data.about is map
+        && data.film is map
+        && data.contact is map
+        && data.projectOrder is list
+        && data.projectOrder.size() <= 50
+        && (data.projectOrder.size() == 0 || data.projectOrder[0] is string)
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPortfolioProject(data, projectId) {
+      return data.keys().hasAll([
+          'id',
+          'number',
+          'category',
+          'categoryLabel',
+          'title',
+          'subtitle',
+          'year',
+          'coverImage',
+          'coverAlt',
+          'coverOrientation',
+          'description',
+          'details',
+          'gallery',
+          'hideCraftNotes',
+          'sortIndex',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'number',
+          'category',
+          'categoryLabel',
+          'title',
+          'subtitle',
+          'year',
+          'coverImage',
+          'coverAlt',
+          'coverOrientation',
+          'description',
+          'details',
+          'gallery',
+          'hideCraftNotes',
+          'sortIndex',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == projectId
+        && data.number is string && data.number.size() <= 20
+        && data.category is string && data.category.size() <= 40
+        && data.categoryLabel is string && data.categoryLabel.size() <= 60
+        && data.title is string && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 240
+        && data.year is string && data.year.size() <= 20
+        && data.coverImage is string && data.coverImage.size() <= 2000
+        && data.coverAlt is string && data.coverAlt.size() <= 300
+        && data.coverOrientation is string && data.coverOrientation.size() <= 40
+        && data.description is string && data.description.size() <= 4000
+        && data.details is map
+        && data.gallery is list
+        && data.gallery.size() <= 60
+        && (data.gallery.size() == 0 || data.gallery[0] is map)
+        && data.hideCraftNotes is bool
+        && data.sortIndex is int && data.sortIndex >= 0 && data.sortIndex <= 500
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPortfolioMedia(data, mediaId) {
+      return data.keys().hasAll(['id', 'dataUrl', 'mimeType', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'dataUrl', 'mimeType', 'ownerId', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == mediaId
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 10
+        && data.dataUrl.size() <= 900000
+        && data.mimeType is string
+        && data.mimeType in ['image/jpeg', 'image/webp', 'image/png', 'application/pdf']
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    // Startup connectivity test probe
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Read-only admin allowlist (never writable from clients)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Global published portfolio config (single doc: 'site')
+    match /portfolio/{docId} {
+      allow get: if isValidId(docId) && docId == 'site';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(docId)
+        && docId == 'site'
+        && isValidPortfolioSite(incoming())
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidPortfolioSite(incoming())
+        && isValidId(docId)
+        && docId == 'site'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'site',
+          'hero',
+          'worksSection',
+          'about',
+          'film',
+          'contact',
+          'projectOrder',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn()
+        && isValidId(docId)
+        && docId == 'site'
+        && isAdmin();
+    }
+
+    // Published portfolio projects (public showcase reads, admin-only writes)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if resource.data.id is string && resource.data.sortIndex is int;
+      allow create: if isSignedIn()
+        && isValidId(projectId)
+        && isValidPortfolioProject(incoming(), projectId)
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidPortfolioProject(incoming(), projectId)
+        && isValidId(projectId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'number',
+          'category',
+          'categoryLabel',
+          'title',
+          'subtitle',
+          'year',
+          'coverImage',
+          'coverAlt',
+          'coverOrientation',
+          'description',
+          'details',
+          'gallery',
+          'hideCraftNotes',
+          'sortIndex',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn()
+        && isValidId(projectId)
+        && isAdmin();
+    }
+
+    // Synced compressed image & small PDF media (fetched strictly by exact ID)
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(mediaId)
+        && isValidPortfolioMedia(incoming(), mediaId)
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidPortfolioMedia(incoming(), mediaId)
+        && isValidId(mediaId)
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dataUrl',
+          'mimeType',
+          'ownerId',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn()
+        && isValidId(mediaId)
+        && isAdmin();
+    }
+  }
+}

@@ -67,6 +67,9 @@
     confirmReset: false,
     confirmDeleteProjectId: '',
     workSlideTimers: [],
+    cloudMediaCache: {}, // mediaId -> dataUrl
+    cloudUser: null,
+    cloudPublishing: false,
   };
 
   /* ------------------------------------------------------------------------
@@ -112,6 +115,26 @@
         };
       });
     });
+  }
+
+  function getMediaBlob(key) {
+    if (!key) return Promise.resolve(null);
+    return openMediaDB()
+      .then(function (db) {
+        return new Promise(function (resolve) {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = function () {
+            resolve(req.result instanceof Blob ? req.result : null);
+          };
+          req.onerror = function () {
+            resolve(null);
+          };
+        });
+      })
+      .catch(function () {
+        return null;
+      });
   }
 
   function deleteMediaBlob(key) {
@@ -321,11 +344,28 @@
       var key = trimmed.slice(6);
       return state.mediaCache[key] || '';
     }
+    if (trimmed.indexOf('fs://') === 0) {
+      var mediaId = trimmed.slice(5);
+      return (
+        state.cloudMediaCache[mediaId] ||
+        (window.PortfolioCloud && window.PortfolioCloud.getCachedMedia
+          ? window.PortfolioCloud.getCachedMedia(mediaId)
+          : '')
+      );
+    }
     return sanitizeHref(trimmed);
   }
 
   function isIdbRef(raw) {
     return typeof raw === 'string' && raw.indexOf('idb://') === 0;
+  }
+
+  function isFsRef(raw) {
+    return typeof raw === 'string' && raw.indexOf('fs://') === 0;
+  }
+
+  function isInternalRef(raw) {
+    return isIdbRef(raw) || isFsRef(raw);
   }
 
   function formatTime(seconds) {
@@ -1470,7 +1510,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-hero-path">또는 이미지 파일 경로 (assets/images/...)</label>' +
       '<input type="text" id="admin-hero-path" class="admin-input" data-path-target="hero" value="' +
-      escapeHtml(isIdbRef(hero.image) ? '' : hero.image || '') +
+      escapeHtml(isInternalRef(hero.image) ? '' : hero.image || '') +
       '" placeholder="assets/images/hero-dress.jpg" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
@@ -1549,7 +1589,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-film-path">또는 영상 파일 경로 (assets/videos/...)</label>' +
       '<input type="text" id="admin-film-path" class="admin-input" data-path-target="film" value="' +
-      escapeHtml(isIdbRef(film.videoUrl) ? '' : film.videoUrl || '') +
+      escapeHtml(isInternalRef(film.videoUrl) ? '' : film.videoUrl || '') +
       '" placeholder="assets/videos/portfolio-film.mp4" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
@@ -1872,7 +1912,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label">또는 대표 사진 경로 (assets/images/projects/...)</label>' +
       '<input type="text" class="admin-input" id="admin-proj-cover-path" value="' +
-      escapeHtml(isIdbRef(selected.coverImage) ? '' : selected.coverImage || '') +
+      escapeHtml(isInternalRef(selected.coverImage) ? '' : selected.coverImage || '') +
       '" placeholder="assets/images/projects/cover.jpg" />' +
       '</div>' +
       '<div class="admin-field-row">' +
@@ -2080,7 +2120,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-profile-path">또는 이미지 파일 경로 (assets/images/...)</label>' +
       '<input type="text" id="admin-profile-path" class="admin-input" data-path-target="profile" value="' +
-      escapeHtml(isIdbRef(about.profileImage) ? '' : about.profileImage || '') +
+      escapeHtml(isInternalRef(about.profileImage) ? '' : about.profileImage || '') +
       '" placeholder="assets/images/profile.jpg" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
@@ -2212,7 +2252,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label" for="admin-resume-path">또는 PDF 파일 경로 (assets/documents/...)</label>' +
       '<input type="text" id="admin-resume-path" class="admin-input" data-path-target="resume" value="' +
-      escapeHtml(isIdbRef(contact.resumeUrl) ? '' : contact.resumeUrl || '') +
+      escapeHtml(isInternalRef(contact.resumeUrl) ? '' : contact.resumeUrl || '') +
       '" placeholder="assets/documents/han-seungyeon-resume.pdf" />' +
       '</div>' +
       '<div class="admin-action-strip">' +
@@ -2252,6 +2292,13 @@
         '</div>'
       : '';
 
+    var cloudAuthControl = state.cloudUser
+      ? '<span class="admin-cloud-badge">' +
+        escapeHtml(state.cloudUser.email || 'Google Connected') +
+        '</span>' +
+        '<button type="button" class="btn-outline btn-outline--muted admin-btn-sm" id="admin-cloud-signout-btn">계정 해제</button>'
+      : '<button type="button" class="btn-outline admin-btn-sm" id="admin-cloud-signin-btn">GOOGLE 관리자 연결</button>';
+
     return (
       '<section class="admin-page view-transition" aria-label="Portfolio Admin Dashboard">' +
       '<header class="admin-header">' +
@@ -2260,6 +2307,7 @@
       '<h1 class="page-title" style="font-size:clamp(2.4rem,4.2vw,4rem);">Portfolio <span class="serif-italic">Admin.</span></h1>' +
       '</div>' +
       '<div class="admin-header-actions">' +
+      cloudAuthControl +
       '<a href="#/home" class="btn-outline admin-btn-sm">사이트 보기 <span aria-hidden="true">→</span></a>' +
       resetControl +
       '</div>' +
@@ -2281,7 +2329,11 @@
       '</div>' +
       tabContent +
       '<div class="admin-bottom-actions">' +
-      '<button type="button" class="btn-outline admin-bottom-btn" id="admin-save-now-btn">수정 완료</button>' +
+      '<button type="button" class="btn-outline admin-bottom-btn" id="admin-save-now-btn"' +
+      (state.cloudPublishing ? ' disabled' : '') +
+      '>' +
+      (state.cloudPublishing ? '전체 반영 중...' : '수정 완료') +
+      '</button>' +
       '<button type="button" class="btn-outline btn-outline--muted admin-bottom-btn" id="admin-logout-btn">어드민 나가기</button>' +
       '</div>' +
       '</section>'
@@ -2500,12 +2552,142 @@
       });
     }
 
+    var cloudSignInBtn = document.getElementById('admin-cloud-signin-btn');
+    if (cloudSignInBtn) {
+      cloudSignInBtn.addEventListener('click', function () {
+        if (!window.PortfolioCloud) {
+          refreshAdminView('클라우드 동기화 모듈을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
+          return;
+        }
+        window.PortfolioCloud.signIn()
+          .then(function (user) {
+            state.cloudUser = user;
+            refreshAdminView(
+              'Google 관리자 계정이 연결되었습니다 (' +
+                (user ? user.email : '') +
+                '). 이제 수정 완료 시 모든 사이트에 반영됩니다.'
+            );
+          })
+          .catch(function (err) {
+            var code = err && err.code ? String(err.code) : '';
+            if (code.indexOf('unauthorized-domain') !== -1) {
+              refreshAdminView(
+                '현재 도메인이 Firebase 승인 도메인에 등록되어 있지 않습니다. Firebase 콘솔에서 Netlify 도메인을 추가해 주세요.'
+              );
+            } else {
+              refreshAdminView('Google 관리자 로그인이 취소되었거나 실패했습니다. 다시 시도해 주세요.');
+            }
+          });
+      });
+    }
+
+    var cloudSignOutBtn = document.getElementById('admin-cloud-signout-btn');
+    if (cloudSignOutBtn) {
+      cloudSignOutBtn.addEventListener('click', function () {
+        if (!window.PortfolioCloud) return;
+        window.PortfolioCloud.signOut().then(function () {
+          state.cloudUser = null;
+          refreshAdminView('Google 관리자 계정 연결이 해제되었습니다.');
+        });
+      });
+    }
+
     var saveNowBtn = document.getElementById('admin-save-now-btn');
     if (saveNowBtn) {
       saveNowBtn.addEventListener('click', function () {
+        if (state.cloudPublishing) return;
         saveOverrides();
-        refreshAdminView('수정이 완료되어 포트폴리오에 반영되었습니다.');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        if (!window.PortfolioCloud) {
+          refreshAdminView('로컬에 저장되었습니다. 클라우드 연결 후 모든 사이트에 반영됩니다.');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        function runPublish() {
+          state.cloudPublishing = true;
+          refreshAdminView('변경 사항과 사진을 모든 사이트에 반영하는 중입니다...');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+
+          window.PortfolioCloud.publishPortfolio(
+            config,
+            projects,
+            getMediaBlob,
+            function (progressMsg) {
+              var bannerSpan = document.querySelector('.admin-status-banner span');
+              if (bannerSpan) bannerSpan.textContent = progressMsg;
+            }
+          )
+            .then(function (result) {
+              state.cloudPublishing = false;
+              if (result && result.config) {
+                config = deepMerge(deepClone(defaultConfig), result.config);
+                if (config && config.worksSection) {
+                  config.worksSection.categories = [
+                    'ALL',
+                    'PYGMALION',
+                    'REFLECTION',
+                    'IN BLOOM',
+                    'BEYOND',
+                  ];
+                }
+              }
+              if (result && Array.isArray(result.projects)) {
+                projects = result.projects;
+              }
+              if (result && result.mediaMap) {
+                Object.keys(result.mediaMap).forEach(function (k) {
+                  state.cloudMediaCache[k] = result.mediaMap[k];
+                });
+              }
+              saveOverrides();
+              if (footerCopyEl && config.site && config.site.copyright) {
+                footerCopyEl.textContent = config.site.copyright;
+              }
+              var msg = '수정이 완료되어 모든 사이트와 기기에 반영되었습니다.';
+              if (result && result.warnings && result.warnings.length) {
+                msg += ' (' + result.warnings.join(' ') + ')';
+              }
+              refreshAdminView(msg);
+            })
+            .catch(function (err) {
+              state.cloudPublishing = false;
+              var rawMsg = err && err.message ? String(err.message) : '';
+              if (rawMsg.indexOf('Missing or insufficient permissions') !== -1 || rawMsg.indexOf('permission-denied') !== -1) {
+                refreshAdminView(
+                  '이 계정은 전체 사이트 수정 권한이 없습니다. 등록된 관리자 Google 계정으로 로그인해 주세요.'
+                );
+              } else {
+                refreshAdminView(
+                  '로컬에는 저장되었지만 클라우드 반영에 실패했습니다. 네트워크 또는 관리자 로그인을 확인해 주세요.'
+                );
+              }
+            });
+        }
+
+        if (!window.PortfolioCloud.getCurrentUser()) {
+          window.PortfolioCloud.signIn()
+            .then(function (user) {
+              state.cloudUser = user;
+              runPublish();
+            })
+            .catch(function (err) {
+              var code = err && err.code ? String(err.code) : '';
+              if (code.indexOf('unauthorized-domain') !== -1) {
+                refreshAdminView(
+                  '로컬에 저장되었습니다. Netlify 도메인을 Firebase 승인 도메인에 추가하면 전체 사이트에 반영됩니다.'
+                );
+              } else {
+                refreshAdminView(
+                  '로컬에는 저장되었습니다. 모든 사이트에 반영하려면 Google 관리자 로그인을 완료해 주세요.'
+                );
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+          return;
+        }
+
+        runPublish();
       });
     }
 
@@ -2536,12 +2718,20 @@
     var confirmResetBtn = document.getElementById('admin-confirm-reset');
     if (confirmResetBtn) {
       confirmResetBtn.addEventListener('click', function () {
-        clearAllMediaBlobs().then(function () {
+        var cloudReset =
+          window.PortfolioCloud && window.PortfolioCloud.getCurrentUser()
+            ? window.PortfolioCloud.resetPublishedPortfolio().catch(function () {
+                return null;
+              })
+            : Promise.resolve();
+
+        Promise.all([clearAllMediaBlobs(), cloudReset]).then(function () {
           try {
             window.localStorage.removeItem(STORAGE_KEY);
           } catch (_e) {
             // ignore
           }
+          state.cloudMediaCache = {};
           config = deepClone(defaultConfig);
           projects = deepClone(defaultProjects);
           state.adminSelectedProjectId = projects.length ? projects[0].id : '';
@@ -3533,6 +3723,111 @@
      Bootstrap
   ------------------------------------------------------------------------ */
 
+  function waitForCloud(maxMs) {
+    return new Promise(function (resolve) {
+      if (window.PortfolioCloud) {
+        resolve(window.PortfolioCloud);
+        return;
+      }
+      var started = Date.now();
+      var timer = window.setInterval(function () {
+        if (window.PortfolioCloud) {
+          window.clearInterval(timer);
+          resolve(window.PortfolioCloud);
+        } else if (Date.now() - started >= (maxMs || 3500)) {
+          window.clearInterval(timer);
+          resolve(null);
+        }
+      }, 60);
+    });
+  }
+
+  function applyCloudPayload(payload) {
+    if (!payload || !payload.config) return false;
+    config = deepMerge(deepClone(defaultConfig), payload.config);
+    if (config && config.worksSection) {
+      config.worksSection.categories = ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
+    }
+    if (Array.isArray(payload.projects) && payload.projects.length) {
+      projects = payload.projects.map(function (p) {
+        var next = deepClone(p);
+        if (
+          next &&
+          (next.id === 'beyond' ||
+            next.id === 'silent-poetry' ||
+            (next.category || '').trim().toUpperCase() === 'BEYOND' ||
+            (next.title || '').trim().toUpperCase() === 'BEYOND')
+        ) {
+          next.hideCraftNotes = true;
+        }
+        return next;
+      });
+    }
+    if (payload.mediaMap) {
+      Object.keys(payload.mediaMap).forEach(function (k) {
+        state.cloudMediaCache[k] = payload.mediaMap[k];
+      });
+    }
+    if (
+      projects.length &&
+      !projects.some(function (p) {
+        return p.id === state.adminSelectedProjectId;
+      })
+    ) {
+      state.adminSelectedProjectId = projects[0].id;
+    }
+    if (footerCopyEl && config.site && config.site.copyright) {
+      footerCopyEl.textContent = config.site.copyright;
+    }
+    return true;
+  }
+
+  function syncFromCloud() {
+    waitForCloud(3500).then(function (cloud) {
+      if (!cloud) return;
+      cloud.onAuthChange(function (user) {
+        state.cloudUser = user
+          ? {
+              uid: user.uid,
+              email: user.email || '',
+              displayName: user.displayName || '',
+              emailVerified: Boolean(user.emailVerified),
+            }
+          : null;
+        if (parseRoute().name === 'admin' && isAdminAuthenticated() && !state.cloudPublishing) {
+          refreshAdminView();
+        }
+      });
+
+      cloud
+        .loadPublishedPortfolio()
+        .then(function (payload) {
+          if (!payload) return;
+          var isOnAdmin = parseRoute().name === 'admin';
+          var hasLocalDraft = false;
+          try {
+            hasLocalDraft = Boolean(window.localStorage.getItem(STORAGE_KEY));
+          } catch (_e) {
+            hasLocalDraft = false;
+          }
+          // Public visitors always receive the latest globally published site.
+          // Inside Admin, keep an in-progress local draft intact.
+          if (!isOnAdmin || !hasLocalDraft) {
+            if (applyCloudPayload(payload)) {
+              if (!isOnAdmin) {
+                renderCurrentRoute();
+              } else if (isAdminAuthenticated()) {
+                refreshAdminView();
+              }
+            }
+          }
+        })
+        .catch(function () {
+          // Graceful fallback to local/default data when offline
+        });
+    });
+  }
+
   function init() {
     if (!window.location.hash) {
       window.history.replaceState(null, '', '#/home');
@@ -3557,6 +3852,7 @@
 
     loadAllMediaBlobs().then(function () {
       renderCurrentRoute();
+      syncFromCloud();
     });
   }
 

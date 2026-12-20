@@ -1942,6 +1942,15 @@ a.contact-value:hover {
   font-size: 0.6875rem;
 }
 
+.admin-cloud-badge {
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-line);
+  padding: 0.25rem 0;
+}
+
 .admin-status-banner {
   margin-bottom: 2rem;
   padding: 0.95rem 1.25rem;

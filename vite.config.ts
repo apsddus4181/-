@@ -18,7 +18,13 @@ export default defineConfig(() => {
           if (!fs.existsSync(distDir)) {
             return;
           }
-          for (const fileName of ['style.css', 'data.js', 'script.js']) {
+          for (const fileName of [
+            'style.css',
+            'data.js',
+            'script.js',
+            'firebase-cloud.js',
+            'firebase-applet-config.json',
+          ]) {
             const srcFile = path.resolve(__dirname, fileName);
             const destFile = path.resolve(distDir, fileName);
             if (fs.existsSync(srcFile)) {

@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Allowlisted administrator UID granted publish permissions for the portfolio.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrator role identifier."
+        }
+      },
+      "required": ["email", "role"]
+    },
+    "PortfolioSite": {
+      "title": "PortfolioSite",
+      "description": "Global published site configuration (HOME, ABOUT, FILM, CONTACT) and ordered project IDs.",
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "object",
+          "description": "Site-wide branding and copyright settings."
+        },
+        "hero": {
+          "type": "object",
+          "description": "Home hero title, image reference, and editorial copy."
+        },
+        "worksSection": {
+          "type": "object",
+          "description": "Works filter categories and section copy."
+        },
+        "about": {
+          "type": "object",
+          "description": "About biography, artist notes, and profile image reference."
+        },
+        "film": {
+          "type": "object",
+          "description": "Film player video URL, poster reference, title, and quote."
+        },
+        "contact": {
+          "type": "object",
+          "description": "Published contact details, social links, and resume reference."
+        },
+        "projectOrder": {
+          "type": "array",
+          "description": "Ordered list of project document IDs (max 50)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who published this update."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest publish."
+        }
+      },
+      "required": ["site", "hero", "worksSection", "about", "film", "contact", "projectOrder", "updatedBy", "updatedAt"]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Published portfolio work item with cover metadata, craft details, and gallery frames.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique project slug matching the document ID."
+        },
+        "number": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Display project number (e.g., 01)."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Filter category code (PYGMALION, REFLECTION, IN BLOOM, BEYOND)."
+        },
+        "categoryLabel": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Display label for the category."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Project display title."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Project subtitle."
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Year of creation."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Cover image path, URL, or fs:// media document reference."
+        },
+        "coverAlt": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Alternative text for cover photograph."
+        },
+        "coverOrientation": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Cover frame aspect ratio identifier."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Project editorial description."
+        },
+        "details": {
+          "type": "object",
+          "description": "Craft notes (intent, concept, lighting, direction, retouching, equipment, role)."
+        },
+        "gallery": {
+          "type": "array",
+          "description": "Ordered gallery frame entries (max 60)."
+        },
+        "hideCraftNotes": {
+          "type": "boolean",
+          "description": "Whether Photography & Craft Notes section is hidden."
+        },
+        "sortIndex": {
+          "type": "integer",
+          "description": "Zero-based display order index (0..500)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who published this project."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest publish."
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "category",
+        "categoryLabel",
+        "title",
+        "subtitle",
+        "year",
+        "coverImage",
+        "coverAlt",
+        "coverOrientation",
+        "description",
+        "details",
+        "gallery",
+        "hideCraftNotes",
+        "sortIndex",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "PortfolioMedia": {
+      "title": "PortfolioMedia",
+      "description": "Compressed image or small PDF asset referenced via fs://<mediaId> across all devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Media document ID."
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 900000,
+          "description": "Base64 data URL (kept strictly under Firestore 1 MiB document cap)."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/webp", "image/png", "application/pdf"],
+          "description": "Verified MIME type of the stored media asset."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified admin who uploaded this asset."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest upload."
+        }
+      },
+      "required": ["id", "dataUrl", "mimeType", "ownerId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Read-only admin allowlist documents managed outside client SDKs."
+    },
+    "/portfolio/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioSite" },
+      "description": "Global published portfolio configuration stored at document ID 'site'."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Published portfolio projects fetched publicly and edited only by verified admins."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/PortfolioMedia" },
+      "description": "Compressed image and small PDF assets resolved individually by ID."
+    }
+  }
+}
