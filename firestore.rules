@@ -214,10 +214,10 @@ service cloud.firestore {
         && isAdmin();
     }
 
-    // Published portfolio projects (public showcase reads, admin-only writes)
+    // Published portfolio projects (public showcase reads by exact ID, admin-only writes)
     match /projects/{projectId} {
       allow get: if isValidId(projectId);
-      allow list: if resource.data.id is string && resource.data.sortIndex is int;
+      allow list: if false;
       allow create: if isSignedIn()
         && isValidId(projectId)
         && isValidPortfolioProject(incoming(), projectId)

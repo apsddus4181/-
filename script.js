@@ -3305,7 +3305,7 @@
 
     targets.forEach(function (el) {
       var rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.95) {
+      if (rect.top < window.innerHeight * 1.15) {
         el.classList.add('is-visible');
       } else {
         state.revealObserver.observe(el);
@@ -3495,7 +3495,9 @@
     });
   }
 
-  function renderCurrentRoute() {
+  function renderCurrentRoute(options) {
+    var preserveScroll = Boolean(options && options.preserveScroll);
+    var prevScrollY = preserveScroll ? window.scrollY || window.pageYOffset || 0 : 0;
     clearWorkSlideshows();
     var route = parseRoute();
     updateActiveNav(route.name);
@@ -3526,7 +3528,11 @@
     }
 
     mainEl.innerHTML = html;
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (preserveScroll) {
+      window.scrollTo({ top: prevScrollY, behavior: 'auto' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
 
     if (route.name === 'admin') {
       if (isAdminAuthenticated()) {
@@ -3783,7 +3789,7 @@
   }
 
   function syncFromCloud() {
-    waitForCloud(3500).then(function (cloud) {
+    waitForCloud(10000).then(function (cloud) {
       if (!cloud) return;
       cloud.onAuthChange(function (user) {
         state.cloudUser = user
@@ -3815,7 +3821,7 @@
           if (!isOnAdmin || !hasLocalDraft) {
             if (applyCloudPayload(payload)) {
               if (!isOnAdmin) {
-                renderCurrentRoute();
+                renderCurrentRoute({ preserveScroll: true });
               } else if (isAdminAuthenticated()) {
                 refreshAdminView();
               }

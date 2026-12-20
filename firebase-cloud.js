@@ -12,16 +12,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
   getFirestore,
-  collection,
   doc,
   getDoc,
   getDocFromServer,
-  getDocs,
   setDoc,
   deleteDoc,
-  query,
-  orderBy,
-  limit,
   serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 
@@ -218,11 +213,11 @@ async function compressBlobForFirestore(blob) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const attempts = [
-      { maxSide: 1600, mime: 'image/webp', quality: 0.82 },
-      { maxSide: 1600, mime: 'image/jpeg', quality: 0.8 },
-      { maxSide: 1360, mime: 'image/jpeg', quality: 0.72 },
-      { maxSide: 1120, mime: 'image/jpeg', quality: 0.62 },
-      { maxSide: 900, mime: 'image/jpeg', quality: 0.54 },
+      { maxSide: 1600, mime: 'image/jpeg', quality: 0.82 },
+      { maxSide: 1440, mime: 'image/jpeg', quality: 0.76 },
+      { maxSide: 1200, mime: 'image/jpeg', quality: 0.68 },
+      { maxSide: 1000, mime: 'image/jpeg', quality: 0.58 },
+      { maxSide: 840, mime: 'image/jpeg', quality: 0.5 },
     ];
 
     for (let i = 0; i < attempts.length; i++) {
@@ -331,57 +326,63 @@ async function loadPublishedPortfolio() {
     contact: siteData.contact || {},
   };
 
-  let projectsSnap;
-  try {
-    const q = query(collection(db, 'projects'), orderBy('sortIndex', 'asc'), limit(50));
-    projectsSnap = await getDocs(q);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'projects');
-  }
+  const orderIds = Array.isArray(siteData.projectOrder)
+    ? siteData.projectOrder
+        .filter(function (pid) {
+          return typeof pid === 'string' && pid.trim();
+        })
+        .slice(0, 50)
+    : [];
 
-  const loadedProjects = [];
-  projectsSnap.forEach(function (d) {
-    const raw = d.data();
-    if (!raw || typeof raw !== 'object') return;
-    loadedProjects.push({
-      id: raw.id || d.id,
-      number: raw.number || '',
-      category: raw.category || '',
-      categoryLabel: raw.categoryLabel || '',
-      title: raw.title || '',
-      subtitle: raw.subtitle || '',
-      year: raw.year || '',
-      coverImage: raw.coverImage || '',
-      coverAlt: raw.coverAlt || '',
-      coverOrientation: raw.coverOrientation || 'portrait',
-      description: raw.description || '',
-      details: raw.details || {},
-      gallery: Array.isArray(raw.gallery) ? raw.gallery : [],
-      hideCraftNotes: Boolean(raw.hideCraftNotes),
-      sortIndex: typeof raw.sortIndex === 'number' ? raw.sortIndex : 0,
-    });
-  });
+  const projectResults = await Promise.all(
+    orderIds.map(async function (pid) {
+      const safeId = sanitizeId(pid, 'work');
+      try {
+        const snap = await getDoc(doc(db, 'projects', safeId));
+        if (!snap.exists()) return null;
+        const raw = snap.data();
+        if (!raw || typeof raw !== 'object') return null;
+        return {
+          id: raw.id || snap.id,
+          number: raw.number || '',
+          category: raw.category || '',
+          categoryLabel: raw.categoryLabel || '',
+          title: raw.title || '',
+          subtitle: raw.subtitle || '',
+          year: raw.year || '',
+          coverImage: raw.coverImage || '',
+          coverAlt: raw.coverAlt || '',
+          coverOrientation: raw.coverOrientation || 'portrait',
+          description: raw.description || '',
+          details: raw.details || {},
+          gallery: Array.isArray(raw.gallery) ? raw.gallery : [],
+          hideCraftNotes: Boolean(raw.hideCraftNotes),
+          sortIndex: typeof raw.sortIndex === 'number' ? raw.sortIndex : 0,
+        };
+      } catch (error) {
+        try {
+          handleFirestoreError(error, OperationType.GET, 'projects/' + safeId);
+        } catch (_ignored) {
+          // Do not fail entire portfolio render on a single missing/unreadable project
+        }
+        return null;
+      }
+    })
+  );
 
-  // Preserve exact projectOrder from portfolio/site if present
-  if (Array.isArray(siteData.projectOrder) && siteData.projectOrder.length) {
-    const orderMap = Object.create(null);
-    siteData.projectOrder.forEach(function (pid, idx) {
-      orderMap[pid] = idx;
-    });
-    loadedProjects.sort(function (a, b) {
-      const ia = Object.prototype.hasOwnProperty.call(orderMap, a.id) ? orderMap[a.id] : a.sortIndex;
-      const ib = Object.prototype.hasOwnProperty.call(orderMap, b.id) ? orderMap[b.id] : b.sortIndex;
-      return ia - ib;
-    });
-  }
+  const loadedProjects = projectResults.filter(Boolean);
 
-  // Resolve all referenced fs:// media documents
+  // Resolve all referenced fs:// media documents (fault-tolerant per image)
   const mediaIds = collectFsMediaIdsFromPortfolio(cfg, loadedProjects);
   const mediaMap = Object.create(null);
   await Promise.all(
     mediaIds.map(async function (id) {
-      const url = await fetchMediaById(id);
-      if (url) mediaMap[id] = url;
+      try {
+        const url = await fetchMediaById(id);
+        if (url) mediaMap[id] = url;
+      } catch (_err) {
+        // Keep other photos rendering even if one image fails
+      }
     })
   );
 
@@ -561,18 +562,24 @@ async function publishPortfolio(rawConfig, rawProjects, getLocalBlob, onProgress
     }
   }
 
-  // Delete removed projects from cloud
+  // Delete removed projects from cloud using previous projectOrder (no list query needed)
   try {
-    const existingSnap = await getDocs(query(collection(db, 'projects'), limit(50)));
-    const deletions = [];
-    existingSnap.forEach(function (d) {
-      if (activeProjectIds.indexOf(d.id) === -1) {
-        deletions.push(deleteDoc(doc(db, 'projects', d.id)));
-      }
-    });
-    if (deletions.length) await Promise.all(deletions);
+    const prevSiteSnap = await getDoc(doc(db, 'portfolio', 'site'));
+    if (prevSiteSnap.exists()) {
+      const prevData = prevSiteSnap.data();
+      const prevOrder =
+        prevData && Array.isArray(prevData.projectOrder) ? prevData.projectOrder : [];
+      const deletions = [];
+      prevOrder.forEach(function (oldId) {
+        if (typeof oldId === 'string' && activeProjectIds.indexOf(oldId) === -1) {
+          const safeOldId = sanitizeId(oldId, 'work');
+          deletions.push(deleteDoc(doc(db, 'projects', safeOldId)));
+        }
+      });
+      if (deletions.length) await Promise.all(deletions);
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'projects');
+    handleFirestoreError(error, OperationType.DELETE, 'projects');
   }
 
   // Strip any unsynced idb:// refs from the cloud site doc so other browsers never get dead refs
@@ -631,12 +638,19 @@ async function resetPublishedPortfolio() {
     throw new Error('AUTH_REQUIRED');
   }
   try {
-    const existingSnap = await getDocs(query(collection(db, 'projects'), limit(50)));
-    const deletes = [];
-    existingSnap.forEach(function (d) {
-      deletes.push(deleteDoc(doc(db, 'projects', d.id)));
-    });
-    await Promise.all(deletes);
+    const prevSiteSnap = await getDoc(doc(db, 'portfolio', 'site'));
+    if (prevSiteSnap.exists()) {
+      const prevData = prevSiteSnap.data();
+      const prevOrder =
+        prevData && Array.isArray(prevData.projectOrder) ? prevData.projectOrder : [];
+      const deletes = [];
+      prevOrder.forEach(function (oldId) {
+        if (typeof oldId === 'string' && oldId.trim()) {
+          deletes.push(deleteDoc(doc(db, 'projects', sanitizeId(oldId, 'work'))));
+        }
+      });
+      if (deletes.length) await Promise.all(deletes);
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'projects');
   }
