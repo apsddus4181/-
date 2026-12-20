@@ -349,6 +349,56 @@
     plate.src = list.length ? list[0] : '';
   }
 
+  var FRAME_RATIO_OPTIONS = [
+    { key: '4-5', value: 'portrait-4x5', label: '세로 (4:5)' },
+    { key: '3-4', value: 'portrait-3x4', label: '세로 (3:4)' },
+    { key: '4-3', value: 'landscape-4x3', label: '가로 (4:3)' },
+    { key: '3-2', value: 'landscape-3x2', label: '가로 (3:2)' },
+    { key: '16-9', value: 'wide-16x9', label: '가로 (16:9)' },
+  ];
+
+  function getFrameRatioInfo(value, isCover) {
+    var v = String(value || '').toLowerCase();
+    if (v === 'portrait-4x5' || v === '4-5' || v === '4:5') {
+      return { key: '4-5', label: '4:5', isWide: false };
+    }
+    if (v === 'portrait-3x4' || v === '3-4' || v === '3:4') {
+      return { key: '3-4', label: '3:4', isWide: false };
+    }
+    if (v === 'landscape-4x3' || v === '4-3' || v === '4:3') {
+      return { key: '4-3', label: '4:3', isWide: false };
+    }
+    if (v === 'landscape-3x2' || v === '3-2' || v === '3:2') {
+      return { key: '3-2', label: '3:2', isWide: false };
+    }
+    if (v === 'wide' || v === 'wide-16x9' || v === '16-9' || v === '16:9') {
+      return { key: '16-9', label: '16:9', isWide: true };
+    }
+    if (v === 'landscape') {
+      return isCover
+        ? { key: '4-3', label: '4:3', isWide: false }
+        : { key: '3-2', label: '3:2', isWide: false };
+    }
+    return isCover
+      ? { key: '4-5', label: '4:5', isWide: false }
+      : { key: '3-4', label: '3:4', isWide: false };
+  }
+
+  function buildRatioOptionsHtml(currentValue, isCover) {
+    var currentKey = getFrameRatioInfo(currentValue, isCover).key;
+    return FRAME_RATIO_OPTIONS.map(function (opt) {
+      return (
+        '<option value="' +
+        opt.value +
+        '"' +
+        (currentKey === opt.key ? ' selected' : '') +
+        '>' +
+        opt.label +
+        '</option>'
+      );
+    }).join('');
+  }
+
   function renderArchivalPlate(title, subtitle) {
     return (
       '<div class="archival-plate">' +
@@ -504,9 +554,9 @@
         var isReversed = index % 2 === 1;
         var rowClass = 'work-row' + (isReversed ? ' is-reversed' : '');
         var mediaReveal = isReversed ? 'reveal-from-right' : 'reveal-from-left';
+        var coverRatio = getFrameRatioInfo(project.coverOrientation, true);
         var frameClass =
-          'work-image-link' +
-          (project.coverOrientation === 'landscape' ? ' work-image-link--landscape' : '');
+          'work-image-link work-image-link--ratio-' + coverRatio.key;
         var projectUrl = '#/works/' + encodeURIComponent(project.id);
         var coverSrc = resolveMediaSrc(project.coverImage);
         var slideImages = [];
@@ -1043,9 +1093,9 @@
     });
     state.lightboxSlides = slides;
 
+    var coverRatioInfo = getFrameRatioInfo(project.coverOrientation, true);
     var coverFrameClass =
-      'detail-cover-frame' +
-      (project.coverOrientation === 'landscape' ? ' detail-cover-frame--landscape' : '');
+      'detail-cover-frame detail-cover-frame--ratio-' + coverRatioInfo.key;
     var coverVisual = coverSrc
       ? '<img src="' +
         escapeHtml(coverSrc) +
@@ -1073,7 +1123,7 @@
     ];
 
     function buildFrameMediaHtml(plate, idx, frameClass) {
-      var orientation = plate.orientation || 'portrait';
+      var ratioInfo = getFrameRatioInfo(plate.orientation, false);
       var startIdx = plateStartSlideIdx[idx] || 0;
       var rawImages = getPlateImages(plate);
       var resolvedImages = rawImages
@@ -1089,7 +1139,7 @@
         });
 
       var captionTitle =
-        (plate.plateTitle || (orientation === 'wide' ? 'Wide Editorial Spread' : 'Plate ' + (idx + 1))) +
+        (plate.plateTitle || (ratioInfo.isWide ? 'Wide Editorial Spread' : 'Plate ' + (idx + 1))) +
         (resolvedImages.length > 1 ? ' · ' + resolvedImages.length + ' PHOTOS' : '');
 
       var captionBar =
@@ -1172,8 +1222,8 @@
           '<div class="spread-multi-wrap">' +
           '<div class="spread-multi-grid spread-multi-grid--' +
           countAttr +
-          ' spread-multi-grid--' +
-          orientation +
+          ' spread-multi-grid--ratio-' +
+          ratioInfo.key +
           '">' +
           gridCells +
           '</div>' +
@@ -1190,7 +1240,7 @@
           '" loading="lazy" />'
         : renderArchivalPlate(
             plate.plateTitle || 'Archival Plate ' + (idx + 1),
-            orientation.toUpperCase() + ' FORMAT'
+            ratioInfo.label + ' FORMAT'
           );
 
       return (
@@ -1211,12 +1261,13 @@
 
     var spreadsHtml = gallery
       .map(function (plate, idx) {
-        var orientation = plate.orientation || 'portrait';
+        var ratioInfo = getFrameRatioInfo(plate.orientation, false);
+        var frameModifier = 'spread-frame--ratio-' + ratioInfo.key;
 
-        if (orientation === 'wide') {
+        if (ratioInfo.isWide) {
           return (
             '<div class="detail-wide-spread reveal-fade">' +
-            buildFrameMediaHtml(plate, idx, 'spread-frame--wide') +
+            buildFrameMediaHtml(plate, idx, frameModifier) +
             (plate.caption
               ? '<p class="detail-wide-caption">' + escapeHtml(plate.caption) + '</p>'
               : '') +
@@ -1225,8 +1276,6 @@
         }
 
         var isReversed = idx % 2 === 1;
-        var frameModifier =
-          orientation === 'landscape' ? 'spread-frame--landscape' : 'spread-frame--portrait';
         var pair = notePairs[idx % notePairs.length] || [];
         var notesMarkup = pair
           .filter(function (entry) {
@@ -1705,19 +1754,11 @@
               '" />' +
               '</div>' +
               '<div>' +
-              '<label class="admin-field-label">사진 비율</label>' +
+              '<label class="admin-field-label">프레임 비율</label>' +
               '<select class="admin-select" data-plate-field="orientation" data-plate-idx="' +
               idx +
               '">' +
-              '<option value="portrait"' +
-              (plate.orientation === 'portrait' ? ' selected' : '') +
-              '>세로 (3:4)</option>' +
-              '<option value="landscape"' +
-              (plate.orientation === 'landscape' ? ' selected' : '') +
-              '>가로 (3:2)</option>' +
-              '<option value="wide"' +
-              (plate.orientation === 'wide' ? ' selected' : '') +
-              '>와이드 (16:9)</option>' +
+              buildRatioOptionsHtml(plate.orientation, false) +
               '</select>' +
               '</div>' +
               '</div>' +
@@ -1837,12 +1878,7 @@
       '<div class="admin-field-row">' +
       '<label class="admin-field-label">대표 사진 비율</label>' +
       '<select class="admin-select" data-proj-field="coverOrientation">' +
-      '<option value="portrait"' +
-      (selected.coverOrientation !== 'landscape' ? ' selected' : '') +
-      '>세로 (4:5)</option>' +
-      '<option value="landscape"' +
-      (selected.coverOrientation === 'landscape' ? ' selected' : '') +
-      '>가로 (4:3)</option>' +
+      buildRatioOptionsHtml(selected.coverOrientation, true) +
       '</select>' +
       '</div>' +
       '<div class="admin-action-strip">' +

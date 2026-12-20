@@ -730,8 +730,25 @@ input:focus-visible {
   background-color: var(--bg-secondary);
 }
 
-.work-image-link--landscape {
+.work-image-link--landscape,
+.work-image-link--ratio-4-3 {
   aspect-ratio: 4 / 3;
+}
+
+.work-image-link--ratio-4-5 {
+  aspect-ratio: 4 / 5;
+}
+
+.work-image-link--ratio-3-4 {
+  aspect-ratio: 3 / 4;
+}
+
+.work-image-link--ratio-3-2 {
+  aspect-ratio: 3 / 2;
+}
+
+.work-image-link--ratio-16-9 {
+  aspect-ratio: 16 / 9;
 }
 
 .work-image-link img {
@@ -931,6 +948,26 @@ input:focus-visible {
   aspect-ratio: 16 / 10;
 }
 
+.detail-cover-frame--ratio-4-5 {
+  aspect-ratio: 4 / 5;
+}
+
+.detail-cover-frame--ratio-3-4 {
+  aspect-ratio: 3 / 4;
+}
+
+.detail-cover-frame--ratio-4-3 {
+  aspect-ratio: 4 / 3;
+}
+
+.detail-cover-frame--ratio-3-2 {
+  aspect-ratio: 3 / 2;
+}
+
+.detail-cover-frame--ratio-16-9 {
+  aspect-ratio: 16 / 9;
+}
+
 .detail-cover-frame img {
   width: 100%;
   height: 100%;
@@ -1001,15 +1038,26 @@ input:focus-visible {
   background-color: var(--bg-secondary);
 }
 
-.spread-frame--portrait {
+.spread-frame--portrait,
+.spread-frame--ratio-3-4 {
   aspect-ratio: 3 / 4;
 }
 
-.spread-frame--landscape {
+.spread-frame--ratio-4-5 {
+  aspect-ratio: 4 / 5;
+}
+
+.spread-frame--ratio-4-3 {
+  aspect-ratio: 4 / 3;
+}
+
+.spread-frame--landscape,
+.spread-frame--ratio-3-2 {
   aspect-ratio: 3 / 2;
 }
 
-.spread-frame--wide {
+.spread-frame--wide,
+.spread-frame--ratio-16-9 {
   aspect-ratio: 16 / 9;
 }
 
@@ -1054,12 +1102,26 @@ input:focus-visible {
   aspect-ratio: 3 / 4;
 }
 
-.spread-multi-grid--landscape .spread-multi-cell {
+.spread-multi-grid--ratio-4-5 .spread-multi-cell {
+  aspect-ratio: 4 / 5;
+}
+
+.spread-multi-grid--ratio-3-4 .spread-multi-cell {
+  aspect-ratio: 3 / 4;
+}
+
+.spread-multi-grid--ratio-4-3 .spread-multi-cell,
+.spread-multi-grid--wide .spread-multi-cell {
+  aspect-ratio: 4 / 3;
+}
+
+.spread-multi-grid--landscape .spread-multi-cell,
+.spread-multi-grid--ratio-3-2 .spread-multi-cell {
   aspect-ratio: 3 / 2;
 }
 
-.spread-multi-grid--wide .spread-multi-cell {
-  aspect-ratio: 4 / 3;
+.spread-multi-grid--ratio-16-9 .spread-multi-cell {
+  aspect-ratio: 16 / 9;
 }
 
 .spread-multi-cell img {
