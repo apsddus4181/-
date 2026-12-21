@@ -222,7 +222,14 @@
         config = deepMerge(deepClone(defaultConfig), parsed.config);
       }
       if (config && config.worksSection) {
-        config.worksSection.categories = ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
+        config.worksSection.categories = [
+          'ALL',
+          'PYGMALION',
+          'REFLECTION',
+          'IN BLOOM',
+          'STILL',
+          'BEYOND',
+        ];
       }
       if (parsed && Array.isArray(parsed.projects)) {
         var restoreTitleMap = {
@@ -258,6 +265,7 @@
           }
           return next;
         });
+        ensureStillProject();
       }
       if (
         projects.length &&
@@ -482,6 +490,58 @@
         (p.category || '').trim().toUpperCase() === 'BEYOND' ||
         (p.title || '').trim().toUpperCase() === 'BEYOND'
     );
+  }
+
+  function ensureStillProject() {
+    var hasStill = projects.some(function (p) {
+      return (
+        p &&
+        (p.id === 'still' || (p.category || '').trim().toUpperCase() === 'STILL')
+      );
+    });
+    if (hasStill) return;
+    var defaultStill = defaultProjects.find(function (p) {
+      return p && p.id === 'still';
+    });
+    var stillItem = defaultStill
+      ? deepClone(defaultStill)
+      : {
+          id: 'still',
+          number: '04',
+          category: 'STILL',
+          categoryLabel: 'STILL',
+          title: 'Still.',
+          subtitle: 'Quiet elegance between light and shadow.',
+          description:
+            '빛과 그림자의 경계에서 피어나는 절제된 아름다움과 고요한 우아함을 담아냈습니다.',
+          coverImage: '',
+          coverAlt: 'Still editorial study cover',
+          coverOrientation: 'portrait',
+          details: {
+            intent: '',
+            concept: '',
+            lighting:
+              '빛과 그림자의 강한 대비를 활용하여 인물의 입체감을 살리고, 드레스 특유의 은은한 광택과 질감을 강조했습니다.',
+            direction:
+              '절제된 표정과 자연스러운 시선 처리, 유연한 몸의 곡선을 통해 무심하면서도 세련된 분위기를 연출했습니다.',
+            colorRetouching:
+              '채도를 낮춘 차분한 색감과 빈티지한 질감을 중심으로, 인물의 피부와 드레스의 디테일이 자연스럽게 드러나도록 표현했습니다.',
+            equipment: '',
+            role: '',
+          },
+          gallery: [],
+        };
+    var beyondIdx = projects.findIndex(function (p) {
+      return isBeyondProject(p);
+    });
+    if (beyondIdx !== -1) {
+      if (projects[beyondIdx].number === '04') {
+        projects[beyondIdx].number = '05';
+      }
+      projects.splice(beyondIdx, 0, stillItem);
+    } else {
+      projects.push(stillItem);
+    }
   }
 
   function buildRatioOptionsHtml(currentValue, isCover) {
@@ -848,7 +908,14 @@
 
   function renderWorksSection(options) {
     var worksCfg = config.worksSection || {};
-    var categories = worksCfg.categories || ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
+    var categories = worksCfg.categories || [
+      'ALL',
+      'PYGMALION',
+      'REFLECTION',
+      'IN BLOOM',
+      'STILL',
+      'BEYOND',
+    ];
     var isHomePreview = Boolean(options && options.homePreview);
     var filtered = isHomePreview
       ? projects.slice(0, 2)
@@ -2046,7 +2113,7 @@
           '<div>' +
           '<label class="admin-field-label">필터 카테고리 (WORKS 탭 분류)</label>' +
           '<select class="admin-select" data-proj-field="category">' +
-          ['PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND']
+          ['PYGMALION', 'REFLECTION', 'IN BLOOM', 'STILL', 'BEYOND']
             .map(function (c) {
               return (
                 '<option value="' +
@@ -2731,6 +2798,7 @@
                     'PYGMALION',
                     'REFLECTION',
                     'IN BLOOM',
+                    'STILL',
                     'BEYOND',
                   ];
                 }
@@ -3858,7 +3926,14 @@
     if (!payload || !payload.config) return false;
     config = deepMerge(deepClone(defaultConfig), payload.config);
     if (config && config.worksSection) {
-      config.worksSection.categories = ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'];
+      config.worksSection.categories = [
+        'ALL',
+        'PYGMALION',
+        'REFLECTION',
+        'IN BLOOM',
+        'STILL',
+        'BEYOND',
+      ];
     }
     if (Array.isArray(payload.projects) && payload.projects.length) {
       projects = payload.projects.map(function (p) {
@@ -3874,6 +3949,7 @@
         }
         return next;
       });
+      ensureStillProject();
     }
     if (payload.mediaMap) {
       Object.keys(payload.mediaMap).forEach(function (k) {

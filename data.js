@@ -31,7 +31,7 @@ window.PORTFOLIO_CONFIG = {
     kicker: 'THE PHOTOGRAPHIC COLLECTION',
     titleRegular: 'Selected',
     titleItalic: 'Works.',
-    categories: ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND'],
+    categories: ['ALL', 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'STILL', 'BEYOND'],
   },
 
   about: {
@@ -125,7 +125,7 @@ window.PORTFOLIO_CONFIG = {
 /**
  * 작품 목록 데이터
  * - 작품을 제한 없이 추가할 수 있습니다.
- * - category 값은 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'BEYOND' 중 하나를 사용하세요.
+ * - category 값은 'PYGMALION', 'REFLECTION', 'IN BLOOM', 'STILL', 'BEYOND' 중 하나를 사용하세요.
  * - coverImage 및 gallery[].src에 실제 파일 경로(예: 'assets/images/projects/pygmalion-01.jpg')를 넣으면 사진이 표시됩니다.
  */
 window.PORTFOLIO_PROJECTS = [
@@ -274,8 +274,34 @@ window.PORTFOLIO_PROJECTS = [
     ],
   },
   {
-    id: 'silent-poetry',
+    id: 'still',
     number: '04',
+    category: 'STILL',
+    categoryLabel: 'STILL',
+    title: 'Still.',
+    subtitle: 'Quiet elegance between light and shadow.',
+    description:
+      '빛과 그림자의 경계에서 피어나는 절제된 아름다움과 고요한 우아함을 담아냈습니다.',
+    coverImage: '',
+    coverAlt: 'Still editorial study cover',
+    coverOrientation: 'portrait',
+    details: {
+      intent: '',
+      concept: '',
+      lighting:
+        '빛과 그림자의 강한 대비를 활용하여 인물의 입체감을 살리고, 드레스 특유의 은은한 광택과 질감을 강조했습니다.',
+      direction:
+        '절제된 표정과 자연스러운 시선 처리, 유연한 몸의 곡선을 통해 무심하면서도 세련된 분위기를 연출했습니다.',
+      colorRetouching:
+        '채도를 낮춘 차분한 색감과 빈티지한 질감을 중심으로, 인물의 피부와 드레스의 디테일이 자연스럽게 드러나도록 표현했습니다.',
+      equipment: '',
+      role: '',
+    },
+    gallery: [],
+  },
+  {
+    id: 'silent-poetry',
+    number: '05',
     category: 'BEYOND',
     categoryLabel: 'BEYOND',
     title: 'Silent Poetry.',
